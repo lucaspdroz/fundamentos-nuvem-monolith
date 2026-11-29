@@ -43,18 +43,20 @@ export class LoginComponent {
     const registration = this.loginForm.controls.registration.value.trim();
 
     try {
-      // 1. Tenta buscar diretamente por ID / matrícula
+      // 1. Login pela matrícula: POST /api/v1/auth/login
       const user = await firstValueFrom(
-        this.apiService.get<StudentProfile>(`students/${registration}`)
+        this.apiService.post<StudentProfile, { registration: string }>('auth/login', {
+          registration,
+        })
       );
 
       await this.enterDashboard(user);
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 404) {
-        // 2. Fallback: busca na listagem caso o endpoint /students/{id} aceite apenas ID numérico
+        // 2. Fallback: busca na listagem GET /api/v1/users
         try {
           const response = await firstValueFrom(
-            this.apiService.get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('students')
+            this.apiService.get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('users')
           );
           const list = Array.isArray(response) ? response : (response?.items ?? response?.data ?? []);
           const found = list.find((s) => String(s.registration).trim() === registration);

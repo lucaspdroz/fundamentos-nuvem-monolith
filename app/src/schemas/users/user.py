@@ -4,10 +4,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Turn = Literal["Manhã", "Tarde", "Noite"]
-StudentStatus = Literal["present", "warning", "default"]
+AttendanceStatus = Literal["present", "warning", "default"]
 
 
-class StudentBase(BaseModel):
+class UserBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     full_name: str = Field(min_length=3, max_length=150)
@@ -17,15 +17,15 @@ class StudentBase(BaseModel):
     professor: bool = False
 
 
-class StudentCreate(StudentBase):
+class UserCreate(UserBase):
     registration: str = Field(min_length=4, max_length=50)
 
 
-class StudentUpdate(StudentBase):
-    pass
+class UserUpdate(UserBase):
+    professor: bool | None = None
 
 
-class StudentRead(StudentBase):
+class UserRead(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -34,14 +34,16 @@ class StudentRead(StudentBase):
     updated_at: datetime
 
 
-class StudentOverview(BaseModel):
-    """Linha da professor view."""
+class UserOverview(BaseModel):
+    """Linha da listagem: alunos trazem faltas e status; professores trazem null nesses campos."""
 
+    id: int
     registration: str
     full_name: str
     avatar: str
     course: str
     turn: str
+    professor: bool
     present_today: bool
-    total_absences: int
-    status: StudentStatus
+    total_absences: int | None
+    status: AttendanceStatus | None

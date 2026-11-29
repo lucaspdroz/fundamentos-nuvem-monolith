@@ -34,15 +34,15 @@ export const registerGateGuard: CanActivateFn = (): Observable<boolean | UrlTree
     return router.createUrlTree([target]);
   };
 
-  // 1. Tenta buscar diretamente em GET /api/v1/students/{identifier}
-  return apiService.get<Partial<StudentProfile>>(`students/${identifier}`).pipe(
+  // 1. Tenta buscar diretamente em GET /api/v1/users/{identifier}
+  return apiService.get<Partial<StudentProfile>>(`users/${identifier}`).pipe(
     map((user) => resolveUserRedirect(user)),
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && error.status === 404) {
         // 2. Se deu 404 (porque identifier é 'registration' e não o 'id' numérico),
-        // busca na listagem GET /api/v1/students
+        // busca na listagem GET /api/v1/users
         return apiService
-          .get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('students')
+          .get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('users')
           .pipe(
             map((res) => {
               const list = Array.isArray(res) ? res : (res?.items ?? res?.data ?? []);

@@ -12,3 +12,9 @@ def now() -> datetime:
 
 def today() -> date:
     return now().date()
+
+
+def to_local_date(value: datetime) -> date:
+    if value.tzinfo is None:
+        return value.date()
+    return value.astimezone(_TZ).date()

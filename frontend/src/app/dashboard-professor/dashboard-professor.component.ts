@@ -25,6 +25,8 @@ interface PresenceApiItem {
   created_at: string;
 }
 
+type PresencesResponse = PresenceApiItem[] | { presences?: PresenceApiItem[] };
+
 @Component({
   selector: 'app-dashboard-professor',
   standalone: true,
@@ -83,7 +85,7 @@ export class DashboardProfessorComponent implements OnInit {
     const professor$: Observable<Partial<StudentProfile> | null> = initialProf
       ? of(initialProf)
       : storedId
-        ? this.apiService.get<StudentProfile>(`students/${storedId}`).pipe(
+        ? this.apiService.get<StudentProfile>(`users/${storedId}`).pipe(
             catchError(() => of(null))
           )
         : of(null);
@@ -103,7 +105,7 @@ export class DashboardProfessorComponent implements OnInit {
     const targetDate = this.selectedDate();
 
     this.apiService
-      .get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('students')
+      .get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('users?professor=false')
       .pipe(
         switchMap((res) => {
           const allUsers = Array.isArray(res) ? res : (res?.items ?? res?.data ?? []);
@@ -121,9 +123,9 @@ export class DashboardProfessorComponent implements OnInit {
 
           // Consulta as presenças reais de cada aluno na data selecionada
           const studentChecks$ = filteredStudents.map((u) =>
-            this.apiService.get<PresenceApiItem[]>(`students/${u.registration}/presences`).pipe(
+            this.apiService.get<PresencesResponse>(`users/${u.id}/presences`).pipe(
               map((presences) => {
-                const list = Array.isArray(presences) ? presences : [];
+                const list = Array.isArray(presences) ? presences : (presences?.presences ?? []);
                 const match = list.find((p) => this.isSameDay(new Date(p.presence), targetDate));
 
                 return {
@@ -174,7 +176,7 @@ export class DashboardProfessorComponent implements OnInit {
 
     if (updatedStatus) {
       this.apiService
-        .post(`students/${student.registration}/presences`, {
+        .post(`users/${student.id}/presences`, {
           room: this.professor()?.room || 'Sala Professor',
         })
         .subscribe({ error: () => {} });

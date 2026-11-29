@@ -87,7 +87,7 @@ async onSubmit(): Promise<void> {
 
     try {
       const savedStudent = await firstValueFrom(
-        this.apiService.post<StudentProfile, StudentUpsertPayload>('students', payload)
+        this.apiService.post<StudentProfile, StudentUpsertPayload>('users', payload)
       );
 
       await this.finishAndRedirect(savedStudent);
@@ -95,7 +95,7 @@ async onSubmit(): Promise<void> {
       if (error instanceof HttpErrorResponse && error.status === 409) {
         try {
           const response = await firstValueFrom(
-            this.apiService.get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('students')
+            this.apiService.get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('users')
           );
           const list = Array.isArray(response) ? response : (response?.items ?? response?.data ?? []);
           const existing = list.find((s) => String(s.registration).trim() === this.registration);

@@ -49,7 +49,16 @@ Com o lab desligado ou os secrets vencidos, o job Backend falha no passo "Creden
 
 1. `infra/scripts/deploy-stack.sh` cria/atualiza a stack `backend` (`infra/backend/cloudformation.yaml`). Se a stack estiver em `ROLLBACK_COMPLETE` (criação anterior falhou), ela é removida e recriada.
 2. A imagem da API é buildada e enviada ao ECR da stack com as tags `<sha do commit>` e `latest`.
-3. `infra/scripts/rollout-api.sh` atualiza uma EC2 por vez via SSM: tira a instância do ALB, roda `/opt/classmate/deploy.sh <imagem>` (pull + restart do container), devolve ao ALB e espera ficar healthy. A outra AZ continua atendendo durante o deploy.
+3. `infra/scripts/rollout-api.sh` atualiza uma EC2 por vez via SSM: tira a instância do ALB, envia o `infra/scripts/ec2-deploy-api.sh` para a instância e o executa (pull + restart do container), devolve ao ALB e espera ficar healthy. A outra AZ continua atendendo durante o deploy.
+
+### Conexão com o banco (RDS)
+
+O `ec2-deploy-api.sh` roda dentro da EC2 a cada deploy e decide qual banco a API usa:
+
+- se a stack `database` existe: lê `DbEndpointAddress` e `DbPort` dos outputs dela e o usuário/senha/banco do segredo `DatabaseSecretArn` (Secrets Manager), grava em `/opt/classmate/api.env` (permissão 600) e sobe o container com esse arquivo;
+- se não existe: usa SQLite local na EC2.
+
+O script fica no repositório (e não no UserData) para que toda atualização chegue nas EC2 que já existem. Como o job Database roda depois do Backend, na primeira vez que a stack `database` é criada a API continua no SQLite até o próximo deploy do backend. O log `database.ready` no CloudWatch mostra qual banco a API está usando.
 
 Ao subir pela primeira vez, as EC2 nascem antes da imagem existir no ECR; quem publica a API nesse caso é o passo 3.
 

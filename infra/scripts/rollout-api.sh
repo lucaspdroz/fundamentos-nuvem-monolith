@@ -8,6 +8,11 @@ fi
 
 STACK_NAME="$1"
 IMAGE_URI="$2"
+DATABASE_STACK_NAME="${DATABASE_STACK_NAME:-database}"
+REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REMOTE_SCRIPT=/opt/classmate/deploy-api.sh
+REMOTE_SCRIPT_B64=$(base64 -w0 "$SCRIPT_DIR/ec2-deploy-api.sh")
 
 stack_output() {
   aws cloudformation describe-stacks \
@@ -32,14 +37,35 @@ wait_ssm_online() {
   return 1
 }
 
+log_stream_for() {
+  local name
+  name=$(aws ec2 describe-instances \
+    --instance-ids "$1" \
+    --query "Reservations[0].Instances[0].Tags[?Key=='Name'].Value | [0]" \
+    --output text)
+  echo "${name#"$STACK_NAME"-}"
+}
+
 run_deploy() {
   local instance_id="$1"
-  local command_id
+  local log_stream parameters command_id
+  log_stream=$(log_stream_for "$instance_id")
+  parameters=$(jq -n \
+    --arg script "$REMOTE_SCRIPT_B64" \
+    --arg path "$REMOTE_SCRIPT" \
+    --arg run "$REMOTE_SCRIPT $IMAGE_URI $LOG_GROUP $log_stream $APP_PORT $DATABASE_STACK_NAME $REGION" \
+    '{commands: [
+      "cloud-init status --wait || true",
+      ("echo " + $script + " | base64 -d > " + $path),
+      ("chmod 700 " + $path),
+      $run
+    ]}')
+
   command_id=$(aws ssm send-command \
     --instance-ids "$instance_id" \
     --document-name AWS-RunShellScript \
     --comment "deploy ${IMAGE_URI##*:}" \
-    --parameters "commands=[\"cloud-init status --wait || true\",\"/opt/classmate/deploy.sh $IMAGE_URI\"]" \
+    --parameters "$parameters" \
     --query "Command.CommandId" \
     --output text)
 
@@ -55,6 +81,7 @@ run_deploy() {
 }
 
 TARGET_GROUP_ARN=$(stack_output AppTargetGroupArn)
+LOG_GROUP=$(stack_output AppLogGroupName)
 APP_PORT=$(aws elbv2 describe-target-groups \
   --target-group-arns "$TARGET_GROUP_ARN" \
   --query "TargetGroups[0].Port" \

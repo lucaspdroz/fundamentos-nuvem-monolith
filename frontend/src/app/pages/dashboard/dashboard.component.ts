@@ -144,23 +144,25 @@ export class DashboardComponent implements OnInit {
       ''
     );
 
+    const userId = String(stateStudent?.id ?? localStorage.getItem('student_id') ?? '');
+
     if (stateStudent?.room) this.currentRoom = stateStudent.room;
     if (stateStudent?.course) this.currentCourse = stateStudent.course;
 
-    if (!registration) {
+    if (!userId) {
       this.student.set(this.getFallbackStudentData());
       this.calendar?.updateTodaysDate();
       this.checkAbsenceThreshold();
       return;
     }
 
-    // GET /api/v1/students/{registration}/presences
-    this.apiService.get<PresenceApiItem[]>(`students/${registration}/presences`).subscribe({
+    // GET /api/v1/users/{id}/presences
+    this.apiService.get<PresenceApiItem[]>(`users/${userId}/presences`).subscribe({
       next: (presences) => {
         const attendanceList = this.mapApiPresencesToRecords(presences ?? []);
 
         this.student.set({
-          id: String(stateStudent?.id ?? registration),
+          id: userId,
           name: stateStudent?.full_name ?? 'Aluno',
           registration,
           avatarUrl: stateStudent?.avatar?.startsWith('http') ? stateStudent.avatar : undefined,
@@ -200,10 +202,10 @@ export class DashboardComponent implements OnInit {
 
     this.isCheckingIn.set(true);
 
-    // POST /api/v1/students/{registration}/presences com body { "room": "string" }
+    // POST /api/v1/users/{id}/presences com body { "room": "string" }
     this.apiService
       .post<PresenceApiItem, { room: string }>(
-        `students/${currentStudent.registration}/presences`,
+        `users/${currentStudent.id}/presences`,
         { room: this.currentRoom }
       )
       .subscribe({

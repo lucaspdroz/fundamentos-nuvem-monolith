@@ -19,9 +19,11 @@ class PresenceRead(BaseModel):
 
 
 class AttendanceSummary(BaseModel):
-    """Dados do dashboard do aluno."""
+    """Dados do dashboard: presencas e faltas do usuario (professor nao tem faltas)."""
 
+    user_id: int
     registration: str
+    professor: bool
     present_today: bool
     total_absences: int
     absences: list[date]

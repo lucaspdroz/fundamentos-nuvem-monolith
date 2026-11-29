@@ -11,3 +11,7 @@ class NotFoundError(AppError):
 
 class ConflictError(AppError):
     status_code = status.HTTP_409_CONFLICT
+
+
+class DuplicateRecordError(ConflictError):
+    pass
