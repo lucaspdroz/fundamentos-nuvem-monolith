@@ -70,6 +70,50 @@ class SubjectRepository:
         )
         return [(subject, enrolled_at) for subject, enrolled_at in self.db.execute(stmt)]
 
+    def enrolled_students(self, subject_id: int) -> list[tuple[User, datetime]]:
+        """Alunos da disciplina com a data de matricula."""
+        stmt = (
+            select(User, SubjectStudent.created_at)
+            .join(SubjectStudent, SubjectStudent.user_id == User.id)
+            .where(SubjectStudent.subject_id == subject_id)
+            .order_by(User.full_name)
+        )
+        return [(user, enrolled_at) for user, enrolled_at in self.db.execute(stmt)]
+
+    def enrollments_of_students(self, user_ids: list[int]) -> list[tuple[int, int, datetime]]:
+        """Matriculas (usuario, disciplina, data de matricula) dos alunos informados."""
+        stmt = select(SubjectStudent.user_id, SubjectStudent.subject_id, SubjectStudent.created_at).where(
+            SubjectStudent.user_id.in_(user_ids)
+        )
+        return [(user_id, subject_id, enrolled_at) for user_id, subject_id, enrolled_at in self.db.execute(stmt)]
+
+    def has_links(self, user_id: int) -> bool:
+        """Se o usuario esta vinculado a alguma disciplina, como professor ou como aluno."""
+        as_professor = select(SubjectProfessor.subject_id).where(SubjectProfessor.user_id == user_id)
+        as_student = select(SubjectStudent.subject_id).where(SubjectStudent.user_id == user_id)
+        return (
+            self.db.scalar(as_professor.limit(1)) is not None
+            or self.db.scalar(as_student.limit(1)) is not None
+        )
+
+    def sole_professor_subjects(self, user_id: int) -> list[Subject]:
+        """Disciplinas em que o usuario e o unico professor vinculado."""
+        single = (
+            select(SubjectProfessor.subject_id)
+            .group_by(SubjectProfessor.subject_id)
+            .having(func.count() == 1)
+        )
+        stmt = (
+            select(Subject)
+            .join(SubjectProfessor, SubjectProfessor.subject_id == Subject.id)
+            .where(
+                SubjectProfessor.user_id == user_id,
+                Subject.id.in_(single),
+            )
+            .order_by(Subject.name)
+        )
+        return list(self.db.scalars(stmt))
+
     def is_professor_of(self, subject_id: int, user_id: int) -> bool:
         return self.db.get(SubjectProfessor, (subject_id, user_id)) is not None
 

@@ -38,6 +38,7 @@ export class DashboardComponent implements OnInit {
   readonly subjectsCheckedToday = signal<Map<number, PresenceStatus>>(new Map());
   readonly checkInError = signal<string | null>(null);
   readonly selectedDate = signal<Date | null>(null);
+  readonly loadError = signal<string | null>(null);
 
   readonly isOtherDaySelected = computed(() => {
     const date = this.selectedDate();
@@ -72,11 +73,7 @@ export class DashboardComponent implements OnInit {
   });
 
   readonly totalAbsences = computed(() => {
-    const list = this.subjectAttendance();
-    return list.filter(
-      (item) =>
-        !item.present && item.status !== 'pending' && !this.isSameDay(item.date, new Date())
-    ).length;
+    return this.subjectAttendance().filter((item) => item.isAbsence).length;
   });
 
   readonly isTodayConfirmed = computed(() => {
@@ -87,21 +84,22 @@ export class DashboardComponent implements OnInit {
   readonly dateClass: MatCalendarCellClassFunction<Date> = (cellDate, view) => {
     if (view !== 'month') return '';
 
-    const record = this.subjectAttendance().find((item) =>
+    const records = this.subjectAttendance().filter((item) =>
       this.isSameDay(item.date, cellDate)
     );
 
     const isToday = this.isSameDay(cellDate, new Date());
 
-    if (!record) return isToday && this.isTodayMissing() ? 'day-today-pending' : 'day-non-class';
-
-    if (record.status === 'pending') return 'day-pending';
-
-    if (isToday) {
-      return record.present ? 'day-today-confirmed' : 'day-today-pending';
+    if (records.length === 0) {
+      return isToday && this.isTodayMissing() ? 'day-today-pending' : 'day-non-class';
     }
 
-    return record.present ? 'day-present' : 'day-absent';
+    const hasMissing = records.some((item) => !item.present && item.status !== 'pending');
+    if (hasMissing) return isToday ? 'day-today-pending' : 'day-absent';
+
+    if (records.some((item) => item.status === 'pending')) return 'day-pending';
+
+    return isToday ? 'day-today-confirmed' : 'day-present';
   };
 
   ngOnInit(): void {
@@ -131,8 +129,15 @@ export class DashboardComponent implements OnInit {
   private mapSummaryToRecords(summary: AttendanceSummary): AttendanceRecord[] {
     const today = new Date();
 
+    const absenceDays = new Set(
+      summary.subjects.flatMap((subject) =>
+        subject.absences.map((day) => `${subject.subject_id}-${day}`)
+      )
+    );
+
     const presences: AttendanceRecord[] = summary.presences.map((item) => {
       const itemDate = new Date(item.presence);
+      const key = `${item.subject_id}-${this.toIsoDate(itemDate)}`;
       return {
         id: `presence-${item.id}`,
         date: itemDate,
@@ -142,6 +147,7 @@ export class DashboardComponent implements OnInit {
         subjectId: item.subject_id,
         status: item.status,
         absenceReason: item.status === 'rejected' ? 'Recusada' : undefined,
+        isAbsence: item.status === 'rejected' && absenceDays.has(key),
       };
     });
 
@@ -160,6 +166,7 @@ export class DashboardComponent implements OnInit {
           className: subject.subject_name,
           present: false,
           subjectId: subject.subject_id,
+          isAbsence: true,
         }))
     );
 
@@ -186,11 +193,11 @@ export class DashboardComponent implements OnInit {
     const userId = String(stateStudent?.id ?? localStorage.getItem('student_id') ?? '');
 
     if (!userId) {
-      this.student.set(this.getFallbackStudentData());
-      this.calendar?.updateTodaysDate();
+      this.logout();
       return;
     }
 
+    this.loadError.set(null);
     this.loadSubjects(userId);
 
     // GET /api/v1/users/{id}/presences
@@ -216,8 +223,13 @@ export class DashboardComponent implements OnInit {
 
         this.calendar?.updateTodaysDate();
       },
-      error: () => {
-        this.student.set(this.getFallbackStudentData(registration, stateStudent?.full_name));
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 404) {
+          this.logout();
+          return;
+        }
+        this.student.set({ id: userId, name: fullName, registration, attendanceList: [] });
+        this.loadError.set('Não foi possível carregar suas presenças. Verifique a conexão com a API.');
         this.calendar?.updateTodaysDate();
       },
     });
@@ -307,30 +319,5 @@ export class DashboardComponent implements OnInit {
     localStorage.removeItem('current_user');
     sessionStorage.removeItem('partial_student');
     void this.router.navigate(['/']);
-  }
-
-  private getFallbackStudentData(registration = '20261045', name = 'Lucas'): StudentData {
-    const today = new Date();
-    const makeDate = (offsetDays: number) => {
-      const d = new Date(today);
-      d.setDate(today.getDate() + offsetDays);
-      return d;
-    };
-
-    return {
-      id: registration,
-      name,
-      registration,
-      attendanceList: [
-        { id: '8', date: makeDate(0), className: 'Banco de Dados', present: false, isToday: true },
-        { id: '7', date: makeDate(-1), className: 'Arquitetura Web', present: false, absenceReason: 'Não justificada' },
-        { id: '6', date: makeDate(-3), className: 'Segurança da Informação', present: false, absenceReason: 'Não justificada' },
-        { id: '5', date: makeDate(-5), className: 'DevOps & Cloud', present: false, absenceReason: 'Não justificada' },
-        { id: '4', date: makeDate(-7), className: 'Redes de Computadores', present: false, absenceReason: 'Não justificada' },
-        { id: '3', date: makeDate(-10), className: 'Sistemas Operacionais', present: false, absenceReason: 'Imprevisto no transporte' },
-        { id: '2', date: makeDate(-12), className: 'Inteligência Artificial', present: false, absenceReason: 'Atestado médico' },
-        { id: '1', date: makeDate(-14), className: 'Engenharia de Software', present: true },
-      ],
-    };
   }
 }

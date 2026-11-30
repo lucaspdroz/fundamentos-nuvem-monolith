@@ -3,6 +3,7 @@ import logging
 from src.core.config import settings
 from src.core.exceptions import ConflictError, DuplicateRecordError, NotFoundError
 from src.models.users.user import User
+from src.repositories.subjects.subject_repository import SubjectRepository
 from src.repositories.users.user_repository import UserRepository
 from src.schemas.users.user import (
     AttendanceStatus,
@@ -16,8 +17,14 @@ logger = logging.getLogger(__name__)
 
 
 class UserService:
-    def __init__(self, users: UserRepository, presence_service: PresenceService) -> None:
+    def __init__(
+        self,
+        users: UserRepository,
+        subjects: SubjectRepository,
+        presence_service: PresenceService,
+    ) -> None:
         self.users = users
+        self.subjects = subjects
         self.presence_service = presence_service
 
     def get(self, user_id: int) -> User:
@@ -48,6 +55,12 @@ class UserService:
 
     def update(self, user_id: int, data: UserUpdate) -> User:
         user = self.get(user_id)
+        changes_role = data.professor is not None and data.professor != user.professor
+        if changes_role and self.subjects.has_links(user.id):
+            raise ConflictError(
+                "Não é possível trocar o perfil (aluno/professor) de um usuário vinculado a "
+                "disciplinas. Remova os vínculos antes."
+            )
         for field, value in data.model_dump(exclude_none=True).items():
             setattr(user, field, value)
         user = self.users.save(user)
@@ -63,6 +76,13 @@ class UserService:
 
     def delete(self, user_id: int) -> None:
         user = self.get(user_id)
+        sole = self.subjects.sole_professor_subjects(user.id)
+        if sole:
+            names = ", ".join(subject.name for subject in sole)
+            raise ConflictError(
+                f"O usuário é o único professor de: {names}. Vincule outro professor "
+                "ou exclua a disciplina antes."
+            )
         registration = user.registration
         self.users.delete(user)
         logger.info(
@@ -81,10 +101,13 @@ class UserService:
         professor: bool | None,
     ) -> list[UserOverview]:
         """Usuarios em ordem alfabetica com a presenca do dia; alunos trazem faltas e status."""
+        users = self.users.list_users(course, turn, professor)
+        absence_counts = self.presence_service.absence_counts(users)
+        present_ids = self.presence_service.present_today_ids()
         overview = []
-        for user in self.users.list_users(course, turn, professor):
-            present_today = self.presence_service.is_present_today(user)
-            absences = None if user.professor else self.presence_service.count_absences(user)
+        for user in users:
+            present_today = user.id in present_ids
+            absences = absence_counts.get(user.id)
             overview.append(
                 UserOverview(
                     id=user.id,

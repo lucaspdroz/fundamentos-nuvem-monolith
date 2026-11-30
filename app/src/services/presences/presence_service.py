@@ -145,8 +145,23 @@ class PresenceService:
     def is_present_today(self, user: User) -> bool:
         return self.presences.approved_exists_on(user.id, today())
 
-    def count_absences(self, user: User) -> int:
-        return sum(s.total_absences for s in self.subject_absences(user))
+    def present_today_ids(self) -> set[int]:
+        return self.presences.users_approved_on(today())
+
+    def absence_counts(self, users: list[User]) -> dict[int, int]:
+        """Total de faltas de varios alunos de uma vez (mesma regra de absence_dates, com poucas consultas)."""
+        student_ids = [user.id for user in users if not user.professor]
+        if not student_ids:
+            return {}
+        end = today()
+        class_days = self.presences.class_days_by_subject(end)
+        covered = self.presences.covered_days_by_user(student_ids, end)
+        counts = dict.fromkeys(student_ids, 0)
+        for user_id, subject_id, enrolled_at in self.subjects.enrollments_of_students(student_ids):
+            start = to_local_date(enrolled_at)
+            days = {day for day in class_days.get(subject_id, set()) if day >= start}
+            counts[user_id] += len(days - covered.get((user_id, subject_id), set()))
+        return counts
 
     def subject_absences(self, user: User) -> list[SubjectAbsences]:
         """Faltas por disciplina em que o aluno esta matriculado (professor nao tem faltas)."""
@@ -168,9 +183,10 @@ class PresenceService:
     def absence_dates(self, user_id: int, subject_id: int, enrolled_at: datetime) -> list[date]:
         """Faltas = dias de aula da disciplina (desde a matricula, sem contar hoje) sem presenca aprovada.
 
-        Como nao existe calendario de aulas, um "dia de aula" e qualquer dia com algum
-        registro de presenca na disciplina. Presenca pendente nao conta como presenca
-        nem como falta ate ser avaliada; presenca recusada conta como falta.
+        Como nao existe calendario de aulas, um "dia de aula" e qualquer dia com pelo menos
+        uma presenca aprovada na disciplina (validada por um professor), para que o check-in
+        de um aluno sozinho nao crie falta para os colegas. Presenca pendente nao conta como
+        presenca nem como falta ate ser avaliada; presenca recusada conta como falta.
         """
         start = to_local_date(enrolled_at)
         end = today()

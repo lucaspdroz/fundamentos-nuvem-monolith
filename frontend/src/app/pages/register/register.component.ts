@@ -13,7 +13,6 @@ interface StudentUpsertPayload {
   course: string;
   turn: string;
   professor: boolean;
-  presence?: string;
 }
 
 @Component({
@@ -32,16 +31,11 @@ export class RegisterComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
 
   private registration = '';
-  private existingNumericId?: string | number;
-  private isProfessor = false;
-
-  readonly now = new Date();
 
   readonly registerForm = this.fb.nonNullable.group({
     registration: ['', [Validators.required, Validators.minLength(4)]],
     full_name: ['', [Validators.required, Validators.minLength(3)]],
     avatar: ['🧉', [Validators.required]],
-    presence: [this.toDateTimeLocalString(this.now), [Validators.required]],
     course: ['', [Validators.required]],
     turn: ['Noite', [Validators.required]],
     professor: [false],
@@ -87,7 +81,6 @@ async onSubmit(): Promise<void> {
       course: raw.course.trim(),
       turn: raw.turn,
       professor: raw.professor,
-      presence: new Date(raw.presence).toISOString(),
     };
 
     try {
@@ -137,10 +130,5 @@ async onSubmit(): Promise<void> {
     await this.router.navigate([targetRoute], {
       state: { student: normalizedUser },
     });
-  }
-
-  private toDateTimeLocalString(date: Date): string {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 }

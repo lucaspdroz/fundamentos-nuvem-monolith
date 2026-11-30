@@ -70,7 +70,9 @@
       </div>
 
       <div class="attendance-scroll">
-        @if (selectedDate() && visibleAttendance().length === 0) {
+        @if (loadError()) {
+          <span class="room-hint empty-day" role="alert">{{ loadError() }}</span>
+        } @else if (selectedDate() && visibleAttendance().length === 0) {
           <span class="empty-day">Nenhum registro de aula neste dia.</span>
         }
         @for (item of visibleAttendance(); track item.id) {
@@ -86,6 +88,8 @@
                 <span class="tag tag-today">Aguardando aprovação</span>
               } @else if (item.present) {
                 <span class="tag tag-present">Presente</span>
+              } @else if (!item.isAbsence) {
+                <span class="tag tag-absent">Recusada</span>
               } @else {
                 <span class="tag tag-absent">
                   Falta{{ item.absenceReason ? ' • ' + item.absenceReason : '' }}
@@ -121,6 +125,7 @@
             type="text"
             class="room-input"
             placeholder="Em qual sala você está? Ex.: Lab 04"
+            maxlength="50"
             [class.input-error]="roomError()"
             [value]="roomInput()"
             [disabled]="isCheckingIn()"

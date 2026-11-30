@@ -1,7 +1,7 @@
 import logging
 from datetime import date
 
-from src.core.clock import today
+from src.core.clock import to_local_date, today
 from src.core.exceptions import (
     ConflictError,
     DuplicateRecordError,
@@ -149,13 +149,15 @@ class SubjectService:
         return self.detail(subject.id)
 
     def attendance(self, subject_id: int, day: date | None) -> SubjectAttendance:
-        """Chamada da disciplina no dia: todos os alunos vinculados e quem tem presenca."""
+        """Chamada da disciplina no dia: alunos ja matriculados naquele dia (ou com registro nele)."""
         subject = self._get_subject(subject_id)
         target_day = day or today()
         by_user = {p.user_id: p for p in self.presences.list_for_subject_on(subject.id, target_day)}
         entries = []
-        for student in self.subjects.students(subject.id):
+        for student, enrolled_at in self.subjects.enrolled_students(subject.id):
             presence = by_user.get(student.id)
+            if presence is None and to_local_date(enrolled_at) > target_day:
+                continue
             entries.append(
                 AttendanceEntry(
                     user_id=student.id,

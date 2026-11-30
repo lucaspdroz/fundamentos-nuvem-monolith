@@ -31,8 +31,8 @@ No cadastro e na edição, `course` e `turn` só aceitam estes valores (qualquer
 | `POST` | `/api/v1/users` | cadastro de aluno ou professor (409 se a matrícula já existe) |
 | `GET` | `/api/v1/users?professor=&course=&turn=` | lista usuários em ordem alfabética, com `id`; `?professor=false` traz só alunos (professor view) |
 | `GET` | `/api/v1/users/{id}` | busca o usuário pelo id |
-| `PUT` | `/api/v1/users/{id}` | atualiza o cadastro (sem o campo `professor`, mantém o valor atual) |
-| `DELETE` | `/api/v1/users/{id}` | exclui o usuário, as presenças e os vínculos com disciplinas (204; 404 se não existir) |
+| `PUT` | `/api/v1/users/{id}` | atualiza o cadastro (sem o campo `professor`, mantém o valor atual; 409 ao trocar aluno/professor de quem tem vínculo com disciplina) |
+| `DELETE` | `/api/v1/users/{id}` | exclui o usuário, as presenças e os vínculos com disciplinas (204; 404 se não existir; 409 se for o único professor de alguma disciplina) |
 | `GET` | `/api/v1/users/{id}/presences` | dashboard: `presences` (com disciplina, sala e horário), `subjects` (faltas por disciplina), `present_today` e `total_absences` |
 | `POST` | `/api/v1/users/{id}/presences` | check-in do aluno `{ "subject_id": 1, "room": "Lab 04" }` (403 se não estiver vinculado à disciplina; 409 se já fez hoje nessa disciplina) |
 | `DELETE` | `/api/v1/users/{id}/presences/{presence_id}` | exclui uma presença do usuário (204; 404 se não existir ou for de outro usuário) |
@@ -41,7 +41,7 @@ No cadastro e na edição, `course` e `turn` só aceitam estes valores (qualquer
 | `GET` / `PUT` / `DELETE` | `/api/v1/subjects/{id}` | detalhe (com professores e alunos), renomear `{ "name": "..." }`, excluir (apaga vínculos e presenças da disciplina) |
 | `POST` / `DELETE` | `/api/v1/subjects/{id}/professors[/{user_id}]` | vincula `{ "user_id": 1 }` / desvincula professor (422 se o usuário não for professor; 409 ao remover o último professor) |
 | `POST` / `DELETE` | `/api/v1/subjects/{id}/students[/{user_id}]` | vincula `{ "user_id": 1 }` / desvincula aluno (422 se o usuário for professor; 409 se já vinculado) |
-| `GET` | `/api/v1/subjects/{id}/attendance?date=AAAA-MM-DD` | chamada do dia (padrão: hoje): alunos da disciplina com presença, sala e horário |
+| `GET` | `/api/v1/subjects/{id}/attendance?date=AAAA-MM-DD` | chamada do dia (padrão: hoje): alunos já matriculados naquele dia (ou com registro nele), com presença, sala e horário |
 | `POST` | `/api/v1/subjects/{id}/attendance` | professor registra presença já aprovada `{ "professor_id": 1, "student_id": 2, "room": "Lab 04" }` (403 se professor ou aluno não estiverem vinculados) |
 | `PUT` | `/api/v1/subjects/{id}/attendance/{presence_id}/review` | professor aprova ou recusa um registro `{ "professor_id": 1, "status": "approved" \| "rejected" }`, de qualquer dia (403 se o professor não estiver vinculado; 404 se o registro não for da disciplina) |
 
@@ -49,7 +49,7 @@ No cadastro e na edição, `course` e `turn` só aceitam estes valores (qualquer
 
 **Aprovação:** toda presença tem `status`. O check-in do aluno nasce `pending` (aguardando o professor); a presença marcada pelo professor na chamada nasce `approved`. Um professor vinculado à disciplina aprova (`approved`) ou recusa (`rejected`) o registro, e pode mudar a avaliação depois; ficam gravados `reviewed_by` e `reviewed_at`. Registro recusado continua no histórico e o aluno não pode reenviar na mesma disciplina no mesmo dia.
 
-**Faltas:** são contadas por disciplina. Como não há calendário de aulas, um dia de aula da disciplina é qualquer dia (antes de hoje e depois da matrícula do aluno na disciplina) com algum registro de presença nela. Falta é um desses dias sem presença **aprovada** do aluno; presença **pendente** não conta como presença nem como falta até ser avaliada, e presença **recusada** conta como falta. O total do aluno é a soma das disciplinas. Professores não têm faltas: na listagem, `total_absences` e `status` vêm `null` para eles.
+**Faltas:** são contadas por disciplina. Como não há calendário de aulas, um dia de aula da disciplina é qualquer dia (antes de hoje e depois da matrícula do aluno na disciplina) com pelo menos uma presença **aprovada** nela. Assim, o check-in de um aluno sozinho (pendente ou recusado) não cria falta para os colegas. Falta é um desses dias sem presença **aprovada** do aluno; presença **pendente** não conta como presença nem como falta até ser avaliada, e presença **recusada** conta como falta. O total do aluno é a soma das disciplinas. Professores não têm faltas: na listagem, `total_absences` e `status` vêm `null` para eles.
 
 **Status (alunos na listagem):** `warning` se faltas > `ABSENCE_LIMIT` (padrão 5), senão `present` se tem presença aprovada hoje (em qualquer disciplina), senão `default`.
 

@@ -47,6 +47,7 @@
           type="text"
           class="control-input"
           placeholder="Ex.: Lab 04"
+          maxlength="50"
           [class.input-error]="roomError()"
           [value]="room()"
           (input)="onRoomInput($event)"

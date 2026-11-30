@@ -23,7 +23,7 @@ def get_user_service(
     db: Session = Depends(get_db),
     presence_service: PresenceService = Depends(get_presence_service),
 ) -> UserService:
-    return UserService(UserRepository(db), presence_service)
+    return UserService(UserRepository(db), SubjectRepository(db), presence_service)
 
 
 def get_subject_service(

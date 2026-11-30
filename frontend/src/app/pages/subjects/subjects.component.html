@@ -12,6 +12,7 @@
           type="text"
           class="text-input"
           placeholder="Nome da disciplina"
+          maxlength="150"
           [value]="newName()"
           (input)="newName.set(valueOf($event))"
           (keydown.enter)="createSubject()"
@@ -60,6 +61,7 @@
                         [id]="'rename-' + detail.id"
                         type="text"
                         class="text-input"
+                        maxlength="150"
                         [value]="renameValue()"
                         (input)="renameValue.set(valueOf($event))"
                       />

@@ -75,14 +75,53 @@ class PresenceRepository:
         self.db.commit()
 
     def class_days(self, subject_id: int, start: date, end: date) -> set[date]:
-        """Dias em que houve aula da disciplina: dias com algum registro nela (qualquer status). Intervalo [start, end)."""
+        """Dias em que houve aula da disciplina: dias com pelo menos uma presenca aprovada nela. Intervalo [start, end)."""
         stmt = (
             select(Presence.presence_date)
             .distinct()
             .where(
                 Presence.subject_id == subject_id,
+                Presence.status == PRESENCE_APPROVED,
                 Presence.presence_date >= start,
                 Presence.presence_date < end,
+            )
+        )
+        return set(self.db.scalars(stmt))
+
+    def class_days_by_subject(self, end: date) -> dict[int, set[date]]:
+        """Dias de aula de todas as disciplinas (com presenca aprovada), antes de end."""
+        stmt = (
+            select(Presence.subject_id, Presence.presence_date)
+            .distinct()
+            .where(
+                Presence.status == PRESENCE_APPROVED,
+                Presence.presence_date < end,
+            )
+        )
+        result: dict[int, set[date]] = {}
+        for subject_id, day in self.db.execute(stmt):
+            result.setdefault(subject_id, set()).add(day)
+        return result
+
+    def covered_days_by_user(self, user_ids: list[int], end: date) -> dict[tuple[int, int], set[date]]:
+        """Dias que nao contam como falta (presenca aprovada ou pendente), por (usuario, disciplina), antes de end."""
+        stmt = select(Presence.user_id, Presence.subject_id, Presence.presence_date).where(
+            Presence.user_id.in_(user_ids),
+            Presence.status.in_([PRESENCE_APPROVED, PRESENCE_PENDING]),
+            Presence.presence_date < end,
+        )
+        result: dict[tuple[int, int], set[date]] = {}
+        for user_id, subject_id, day in self.db.execute(stmt):
+            result.setdefault((user_id, subject_id), set()).add(day)
+        return result
+
+    def users_approved_on(self, day: date) -> set[int]:
+        stmt = (
+            select(Presence.user_id)
+            .distinct()
+            .where(
+                Presence.presence_date == day,
+                Presence.status == PRESENCE_APPROVED,
             )
         )
         return set(self.db.scalars(stmt))

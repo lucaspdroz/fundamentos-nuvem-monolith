@@ -24,6 +24,7 @@
             formControlName="registration"
             placeholder="Preencha com sua matrícula"
             autocomplete="username"
+            maxlength="50"
             [class.input-error]="isInvalid('registration')"
           />
           @if (isInvalid('registration')) {
@@ -42,6 +43,7 @@
             type="text"
             formControlName="full_name"
             placeholder="Seu nome completo"
+            maxlength="150"
             [class.input-error]="isInvalid('full_name')"
           />
           @if (isInvalid('full_name')) {
@@ -56,6 +58,7 @@
             type="text"
             formControlName="avatar"
             placeholder="Emoji ou URL da imagem"
+            maxlength="500"
             [class.input-error]="isInvalid('avatar')"
           />
           @if (isInvalid('avatar')) {

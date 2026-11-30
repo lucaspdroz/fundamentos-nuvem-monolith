@@ -113,36 +113,6 @@
   }
 }
 
-.bell-btn {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  border: none;
-  background: #1e293b;
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-
-  .bell-badge {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    background: #ef4444;
-    color: #fff;
-    font-size: 0.7rem;
-    font-weight: 700;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-}
-
 .calendar-card {
   padding: 0.35rem;
 
@@ -248,60 +218,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-}
-
-.widget-title {
-  margin: 0;
-  text-align: center;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #2563eb;
-  text-transform: lowercase;
-}
-
-/* Calendário */
-.calendar-days-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.35rem;
-  justify-items: center;
-  align-items: center;
-}
-
-.day-pill {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  font-size: 0.78rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #1e293b;
-  transition: all 0.25s ease;
-
-  &.today-pending {
-    background-color: #fee2e2;
-    border: 2px solid #ef4444;
-    color: #b91c1c;
-    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.15);
-  }
-
-  &.today-confirmed {
-    background-color: #2e6f40; // Verde mate
-    border: 2px solid #1e4d2b;
-    color: #ffffff;
-    transform: scale(1.08);
-    box-shadow: 0 2px 8px rgba(46, 111, 64, 0.35);
-  }
-
-  &.past-absent {
-    color: #dc2626;
-  }
-
-  &.past-present {
-    color: #2e6f40;
-  }
 }
 
 /* Lista de Presença (Card Azul Central) */

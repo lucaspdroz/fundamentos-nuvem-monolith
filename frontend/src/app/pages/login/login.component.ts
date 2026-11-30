@@ -22,7 +22,7 @@ export class LoginComponent {
   readonly errorMessage = signal<string | null>(null);
 
   readonly loginForm = this.fb.nonNullable.group({
-    registration: ['', [Validators.required, Validators.minLength(1)]],
+    registration: ['', [Validators.required, Validators.minLength(4)]],
   });
 
   async onSubmit(): Promise<void> {
@@ -54,6 +54,8 @@ export class LoginComponent {
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 404) {
         this.errorMessage.set('Usuário não encontrado');
+      } else if (error instanceof HttpErrorResponse && error.status === 422) {
+        this.errorMessage.set('A matrícula deve ter pelo menos 4 caracteres.');
       } else {
         this.errorMessage.set('Não foi possível conectar ao servidor. Verifique a API.');
       }
