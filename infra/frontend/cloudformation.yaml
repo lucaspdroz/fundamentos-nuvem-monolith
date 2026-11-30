@@ -131,8 +131,6 @@ Resources:
 
   FrontendInstanceA:
     Type: AWS::EC2::Instance
-    DependsOn:
-      - FrontendLogGroup
     Properties:
       ImageId: !Ref LatestAmiId
       InstanceType: !Ref InstanceType
@@ -219,8 +217,6 @@ Resources:
 
   FrontendInstanceB:
     Type: AWS::EC2::Instance
-    DependsOn:
-      - FrontendLogGroup
     Properties:
       ImageId: !Ref LatestAmiId
       InstanceType: !Ref InstanceType
@@ -408,9 +404,3 @@ Outputs:
   FrontendLogGroupName:
     Description: CloudWatch Log Group do frontend
     Value: !Ref FrontendLogGroup
-
-  BackendApiUrl:
-    Description: URL interna importada do backend
-    Value:
-      Fn::ImportValue:
-        Fn::Sub: "${BackendStackName}-ApiUrl"
