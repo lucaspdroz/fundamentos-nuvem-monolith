@@ -25,6 +25,8 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
+    outputs:
+      image-uri: ${{ steps.push.outputs.image-uri }}
     env:
       STACK_NAME: backend
       TEMPLATE: infra/backend/cloudformation.yaml
@@ -88,6 +90,7 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Push da imagem da API
+        id: push
         if: env.DEPLOY == 'true'
         run: |
           REPOSITORY_URI=$(aws cloudformation describe-stacks \
@@ -98,6 +101,7 @@ jobs:
           docker tag "classmate-api:$GITHUB_SHA" "$REPOSITORY_URI:latest"
           docker push --all-tags "$REPOSITORY_URI"
           echo "IMAGE_URI=$REPOSITORY_URI:$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "image-uri=$REPOSITORY_URI:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Rolling deploy nas EC2
         if: env.DEPLOY == 'true'
@@ -141,6 +145,7 @@ jobs:
     env:
       STACK_NAME: database
       TEMPLATE: infra/database/cloudformation.yaml
+      IMAGE_URI: ${{ needs.backend.outputs.image-uri }}
     steps:
       - uses: actions/checkout@v4
 
@@ -167,9 +172,32 @@ jobs:
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      - name: Verificar se o banco já existia
+        id: before
+        if: steps.template.outputs.exists == 'true' && env.DEPLOY == 'true'
+        run: |
+          SECRET_ARN=$(aws cloudformation describe-stacks \
+            --stack-name "$STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='DatabaseSecretArn'].OutputValue" \
+            --output text 2>/dev/null || true)
+          if [ -n "$SECRET_ARN" ] && [ "$SECRET_ARN" != "None" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Deploy da stack
         if: steps.template.outputs.exists == 'true' && env.DEPLOY == 'true'
         run: bash infra/scripts/deploy-stack.sh "$STACK_NAME" "$TEMPLATE"
+
+      - name: Apontar a API para o banco novo
+        if: >-
+          steps.template.outputs.exists == 'true' && env.DEPLOY == 'true' &&
+          steps.before.outputs.ready == 'false' && env.IMAGE_URI != ''
+        run: |
+          echo "O banco acabou de ser criado: refazendo o deploy da API para ela usar o RDS"
+          bash infra/scripts/rollout-api.sh backend "$IMAGE_URI"
+          echo "### Database: API refeita para usar o RDS recém-criado" >> "$GITHUB_STEP_SUMMARY"
 
   monitoring:
     name: Monitoring

@@ -14,63 +14,91 @@
     <!-- Card Central com os campos do Wireframe -->
     <section class="outer-card">
       <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="inner-form-card" novalidate>
+        <h1 class="form-title">Cadastro</h1>
+
         <div class="field-group">
-          <label for="full_name">full_name</label>
+          <label for="registration">Matrícula</label>
+          <input
+            id="registration"
+            type="text"
+            formControlName="registration"
+            placeholder="Preencha com sua matrícula"
+            autocomplete="username"
+            maxlength="50"
+            [class.input-error]="isInvalid('registration')"
+          />
+          @if (isInvalid('registration')) {
+            @if (registerForm.controls.registration.hasError('duplicated')) {
+              <span class="field-hint">Matrícula já cadastrada.</span>
+            } @else {
+              <span class="field-hint">Informe sua matrícula (mínimo de 4 caracteres).</span>
+            }
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="full_name">Nome completo</label>
           <input
             id="full_name"
             type="text"
             formControlName="full_name"
             placeholder="Seu nome completo"
+            maxlength="150"
+            [class.input-error]="isInvalid('full_name')"
           />
+          @if (isInvalid('full_name')) {
+            <span class="field-hint">Informe seu nome completo (mínimo de 3 letras).</span>
+          }
         </div>
 
         <div class="field-group">
-          <label for="avatar">avatar</label>
+          <label for="avatar">Avatar</label>
           <input
             id="avatar"
             type="text"
             formControlName="avatar"
             placeholder="Emoji ou URL da imagem"
+            maxlength="500"
+            [class.input-error]="isInvalid('avatar')"
           />
+          @if (isInvalid('avatar')) {
+            <span class="field-hint">Informe um emoji ou a URL de uma imagem.</span>
+          }
         </div>
 
         <div class="field-group">
-          <label for="course">course</label>
-          <input
-            id="course"
-            type="text"
-            formControlName="course"
-            placeholder="Ex: Engenharia de Software"
-          />
+          <label for="course">Curso</label>
+          <select id="course" formControlName="course" [class.input-error]="isInvalid('course')">
+            <option value="" disabled>Selecione o curso</option>
+            <option value="Análise e Desenvolvimento de Sistemas">Análise e Desenvolvimento de Sistemas</option>
+            <option value="Ciência da Computação">Ciência da Computação</option>
+            <option value="Engenharia de Software">Engenharia de Software</option>
+            <option value="Sistemas de Informação">Sistemas de Informação</option>
+            <option value="Não se aplica">Não se aplica</option>
+          </select>
+          @if (isInvalid('course')) {
+            <span class="field-hint">Selecione um curso.</span>
+          }
         </div>
 
         <div class="field-group">
-          <label for="turn">turn</label>
-          <select id="turn" formControlName="turn">
+          <label for="turn">Turno</label>
+          <select id="turn" formControlName="turn" [class.input-error]="isInvalid('turn')">
             <option value="Manhã">Manhã</option>
             <option value="Tarde">Tarde</option>
             <option value="Noite">Noite</option>
           </select>
+          @if (isInvalid('turn')) {
+            <span class="field-hint">Selecione um turno.</span>
+          }
         </div>
 
         <div class="field-group">
-          <label for="room">room</label>
-          <input id="room" type="text" formControlName="room" placeholder="Ex: Lab 04 / Sala 202" />
-        </div>
-
-        <div class="field-group">
-          <label for="proffesor">proffesor</label>
-          <input
-            id="proffesor"
-            type="text"
-            formControlName="proffesor"
-            placeholder="Nome do professor"
-          />
-        </div>
-
-        <div class="field-group">
-          <label for="created_at">created_at</label>
-          <input id="created_at" type="text" formControlName="created_at" />
+          <span class="field-label">Professor</span>
+          <label class="checkbox-row" for="professor">
+            <input id="professor" type="checkbox" formControlName="professor" />
+            <span>Sou professor</span>
+          </label>
         </div>
 
         @if (errorMessage()) {
@@ -79,10 +107,14 @@
 
         <button type="submit" class="btn-save" [disabled]="isSubmitting()">
           @if (isSubmitting()) {
-            Salvando...
+            Criando...
           } @else {
-            Salvar e continuar
+            Criar
           }
+        </button>
+
+        <button type="button" class="btn-back" [disabled]="isSubmitting()" (click)="onBack()">
+          Voltar
         </button>
       </form>
     </section>

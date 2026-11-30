@@ -5,6 +5,9 @@ export interface AttendanceRecord {
   present: boolean;
   isToday?: boolean;
   absenceReason?: string;
+  subjectId?: number;
+  status?: 'pending' | 'approved' | 'rejected';
+  isAbsence?: boolean;
 }
 
 export interface StudentData {
@@ -23,24 +26,8 @@ export interface StudentProfile {
   course: string;
   turn: string;
   professor?: boolean;
-  proffesor?: string;
   room?: string;
   presence?: Date | string;
   created_at?: Date | string;
   updated_at?: Date | string;
-}
-
-export interface ReminderNotification {
-  id: string;
-  title: string;
-  type: 'alert' | 'info';
-}
-
-export interface ClassStudentRow {
-  id: string | number;
-  registration: string;
-  full_name: string;
-  avatar: string;
-  presentToday: boolean;
-  lastCheckIn?: Date;
 }

@@ -1,4 +1,5 @@
-import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import {
   MatDatepickerModule,
@@ -7,22 +8,21 @@ import {
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { ApiService } from '../services/api.service';
 import { StudentProfile } from '../models/student.model';
+import { PresenceStatus, SubjectAttendance, SubjectSummary } from '../models/subject.model';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 
+const SELECTED_SUBJECT_KEY = 'professor_subject_id';
+
 export interface ClassStudentRow {
-  id: string | number;
+  id: number;
   registration: string;
   full_name: string;
   avatar: string;
   presentToday: boolean;
   lastCheckIn?: Date;
-}
-
-interface PresenceApiItem {
-  id: number;
-  presence: string;
-  room: string;
-  created_at: string;
+  presenceId: number | null;
+  room: string | null;
+  status: PresenceStatus | null;
 }
 
 @Component({
@@ -38,15 +38,27 @@ export class DashboardProfessorComponent implements OnInit {
   private readonly router = inject(Router);
 
   readonly professor = signal<Partial<StudentProfile> | null>(null);
+  readonly subjects = signal<SubjectSummary[]>([]);
+  readonly selectedSubjectId = signal<number | null>(null);
   readonly classStudents = signal<ClassStudentRow[]>([]);
   readonly selectedDate = signal<Date>(new Date());
   readonly isLoadingClass = signal(false);
+  readonly isSaving = signal(false);
+  readonly room = signal('');
+  readonly roomError = signal(false);
+  readonly feedback = signal<string | null>(null);
 
   readonly presentCount = computed(
     () => this.classStudents().filter((s) => s.presentToday).length
   );
 
   readonly totalStudents = computed(() => this.classStudents().length);
+
+  readonly pendingCount = computed(
+    () => this.classStudents().filter((s) => s.status === 'pending').length
+  );
+
+  readonly isTodaySelected = computed(() => this.isSameDay(this.selectedDate(), new Date()));
 
   readonly dateClass: MatCalendarCellClassFunction<Date> = (cellDate, view) => {
     if (view !== 'month') return '';
@@ -55,16 +67,36 @@ export class DashboardProfessorComponent implements OnInit {
   };
 
   ngOnInit(): void {
-    this.loadProfessorAndClass();
+    this.loadProfessorAndSubjects();
   }
 
   onDateSelected(date: Date | null): void {
     if (!date) return;
     this.selectedDate.set(date);
-    this.loadClassStudents(this.professor());
+    this.feedback.set(null);
+    this.loadAttendance();
   }
 
-  private loadProfessorAndClass(): void {
+  onSubjectChange(event: Event): void {
+    const value = Number((event.target as HTMLSelectElement).value);
+    this.selectedSubjectId.set(Number.isNaN(value) ? null : value);
+    localStorage.setItem(SELECTED_SUBJECT_KEY, String(value));
+    this.feedback.set(null);
+    this.loadAttendance();
+  }
+
+  onRoomInput(event: Event): void {
+    this.room.set((event.target as HTMLInputElement).value);
+    if (this.roomError() && this.room().trim()) {
+      this.roomError.set(false);
+    }
+  }
+
+  goToSubjects(): void {
+    void this.router.navigate(['/disciplinas']);
+  }
+
+  private loadProfessorAndSubjects(): void {
     const state = history.state as { student?: Partial<StudentProfile> };
     const storedUserRaw = localStorage.getItem('current_user');
     const cachedProf: Partial<StudentProfile> | null = storedUserRaw
@@ -79,106 +111,127 @@ export class DashboardProfessorComponent implements OnInit {
       localStorage.setItem('current_user', JSON.stringify(initialProf));
     }
 
-    // 1. Garante os dados atualizados do professor ANTES de filtrar a turma
     const professor$: Observable<Partial<StudentProfile> | null> = initialProf
       ? of(initialProf)
       : storedId
-        ? this.apiService.get<StudentProfile>(`students/${storedId}`).pipe(
+        ? this.apiService.get<StudentProfile>(`users/${storedId}`).pipe(
             catchError(() => of(null))
           )
         : of(null);
-
-    this.isLoadingClass.set(true);
 
     professor$.subscribe((prof) => {
       if (prof) {
         this.professor.set(prof);
         localStorage.setItem('current_user', JSON.stringify(prof));
       }
-      this.loadClassStudents(prof);
+      this.loadSubjects();
     });
   }
 
-  private loadClassStudents(prof: Partial<StudentProfile> | null): void {
-    const targetDate = this.selectedDate();
+  private loadSubjects(): void {
+    const professorId = this.professor()?.id;
+    if (professorId === undefined || professorId === null) return;
 
+    this.apiService.get<SubjectSummary[]>(`subjects?user_id=${professorId}`).subscribe({
+      next: (subjects) => {
+        this.subjects.set(subjects);
+        const remembered = Number(localStorage.getItem(SELECTED_SUBJECT_KEY));
+        const current = subjects.find((s) => s.id === remembered) ?? subjects[0];
+        this.selectedSubjectId.set(current ? current.id : null);
+        this.loadAttendance();
+      },
+      error: () => this.feedback.set('Não foi possível carregar suas disciplinas.'),
+    });
+  }
+
+  private loadAttendance(): void {
+    const subjectId = this.selectedSubjectId();
+    if (subjectId === null) {
+      this.classStudents.set([]);
+      return;
+    }
+
+    this.isLoadingClass.set(true);
     this.apiService
-      .get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('students')
-      .pipe(
-        switchMap((res) => {
-          const allUsers = Array.isArray(res) ? res : (res?.items ?? res?.data ?? []);
-          const currentCourse = prof?.course?.trim().toLowerCase();
-
-          const filteredStudents = allUsers.filter(
-            (u) =>
-              !u.professor &&
-              (!currentCourse || u.course?.trim().toLowerCase() === currentCourse)
+      .get<SubjectAttendance>(`subjects/${subjectId}/attendance?date=${this.toIsoDate(this.selectedDate())}`)
+      .subscribe({
+        next: (attendance) => {
+          this.classStudents.set(
+            attendance.students.map((entry) => ({
+              id: entry.user_id,
+              registration: entry.registration,
+              full_name: entry.full_name,
+              avatar: entry.avatar || '🎓',
+              presentToday: entry.present,
+              lastCheckIn: entry.presence ? new Date(entry.presence) : undefined,
+              presenceId: entry.presence_id,
+              room: entry.room,
+              status: entry.status,
+            }))
           );
-
-          if (filteredStudents.length === 0) {
-            return of(this.getMockedClassStudents());
-          }
-
-          // Consulta as presenças reais de cada aluno na data selecionada
-          const studentChecks$ = filteredStudents.map((u) =>
-            this.apiService.get<PresenceApiItem[]>(`students/${u.registration}/presences`).pipe(
-              map((presences) => {
-                const list = Array.isArray(presences) ? presences : [];
-                const match = list.find((p) => this.isSameDay(new Date(p.presence), targetDate));
-
-                return {
-                  id: u.id ?? u.registration,
-                  registration: u.registration,
-                  full_name: u.full_name,
-                  avatar: u.avatar || '🎓',
-                  presentToday: Boolean(match),
-                  lastCheckIn: match ? new Date(match.presence) : undefined,
-                } satisfies ClassStudentRow;
-              }),
-              catchError(() =>
-                of({
-                  id: u.id ?? u.registration,
-                  registration: u.registration,
-                  full_name: u.full_name,
-                  avatar: u.avatar || '🎓',
-                  presentToday: false,
-                } satisfies ClassStudentRow)
-              )
-            )
-          );
-
-          return forkJoin(studentChecks$);
-        }),
-        catchError(() => of(this.getMockedClassStudents()))
-      )
-      .subscribe((rows) => {
-        this.classStudents.set(rows);
-        this.isLoadingClass.set(false);
+          this.isLoadingClass.set(false);
+        },
+        error: () => {
+          this.classStudents.set([]);
+          this.isLoadingClass.set(false);
+          this.feedback.set('Não foi possível carregar a chamada desta disciplina.');
+        },
       });
   }
 
   toggleStudentPresence(student: ClassStudentRow): void {
-    const updatedStatus = !student.presentToday;
+    const subjectId = this.selectedSubjectId();
+    const professorId = this.professor()?.id;
+    if (subjectId === null || professorId === undefined || this.isSaving()) return;
 
-    this.classStudents.update((list) =>
-      list.map((item) =>
-        item.registration === student.registration
-          ? {
-              ...item,
-              presentToday: updatedStatus,
-              lastCheckIn: updatedStatus ? new Date() : undefined,
-            }
-          : item
-      )
-    );
+    if (student.status === 'pending' || student.status === 'rejected') return;
 
-    if (updatedStatus) {
-      this.apiService
-        .post(`students/${student.registration}/presences`, {
-          room: this.professor()?.room || 'Sala Professor',
-        })
-        .subscribe({ error: () => {} });
+    if (!this.isTodaySelected()) {
+      this.feedback.set('A chamada só pode ser alterada no dia de hoje.');
+      return;
     }
+
+    if (student.presentToday) {
+      if (student.presenceId === null) return;
+      this.save(this.apiService.delete(`users/${student.id}/presences/${student.presenceId}`));
+      return;
+    }
+
+    const room = this.room().trim();
+    if (!room) {
+      this.roomError.set(true);
+      this.feedback.set('Informe a sala antes de marcar a presença.');
+      return;
+    }
+
+    this.save(
+      this.apiService.post(`subjects/${subjectId}/attendance`, {
+        professor_id: Number(professorId),
+        student_id: student.id,
+        room,
+      })
+    );
+  }
+
+  reviewPresence(student: ClassStudentRow, status: 'approved' | 'rejected', event: Event): void {
+    event.stopPropagation();
+    const subjectId = this.selectedSubjectId();
+    const professorId = this.professor()?.id;
+    if (
+      subjectId === null ||
+      professorId === undefined ||
+      student.presenceId === null ||
+      this.isSaving()
+    ) {
+      return;
+    }
+
+    this.save(
+      this.apiService.update(`subjects/${subjectId}/attendance/${student.presenceId}/review`, {
+        professor_id: Number(professorId),
+        status,
+      })
+    );
   }
 
   formatTime(date?: Date): string {
@@ -190,8 +243,34 @@ export class DashboardProfessorComponent implements OnInit {
     localStorage.removeItem('student_id');
     localStorage.removeItem('student_registration');
     localStorage.removeItem('current_user');
+    localStorage.removeItem(SELECTED_SUBJECT_KEY);
     sessionStorage.removeItem('partial_student');
     this.router.navigate(['/']);
+  }
+
+  private save(request: Observable<unknown>): void {
+    this.isSaving.set(true);
+    this.feedback.set(null);
+    request.subscribe({
+      next: () => {
+        this.isSaving.set(false);
+        this.loadAttendance();
+      },
+      error: (error: unknown) => {
+        this.isSaving.set(false);
+        this.feedback.set(
+          error instanceof HttpErrorResponse && typeof error.error?.detail === 'string'
+            ? error.error.detail
+            : 'Não foi possível salvar a chamada. Verifique a conexão com a API.'
+        );
+        this.loadAttendance();
+      },
+    });
+  }
+
+  private toIsoDate(date: Date): string {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   }
 
   private isSameDay(a: Date, b: Date): boolean {
@@ -202,40 +281,5 @@ export class DashboardProfessorComponent implements OnInit {
       d1.getMonth() === d2.getMonth() &&
       d1.getDate() === d2.getDate()
     );
-  }
-
-  private getMockedClassStudents(): ClassStudentRow[] {
-    return [
-      {
-        id: 101,
-        registration: '20261001',
-        full_name: 'Ana Clara Souza',
-        avatar: '👩‍💻',
-        presentToday: true,
-        lastCheckIn: new Date(),
-      },
-      {
-        id: 102,
-        registration: '20261002',
-        full_name: 'Pedro Henrique Lima',
-        avatar: '🧑‍🎓',
-        presentToday: true,
-        lastCheckIn: new Date(),
-      },
-      {
-        id: 103,
-        registration: '20261003',
-        full_name: 'Mariana Costa',
-        avatar: '🧉',
-        presentToday: false,
-      },
-      {
-        id: 104,
-        registration: '20261004',
-        full_name: 'Rafael Oliveira',
-        avatar: '🎧',
-        presentToday: false,
-      },
-    ];
   }
 }

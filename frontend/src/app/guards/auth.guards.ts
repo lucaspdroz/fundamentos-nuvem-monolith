@@ -13,7 +13,7 @@ function getStoredUser(): Partial<StudentProfile> | null {
 }
 
 /**
- * Libera /register SOMENTE quando há uma matrícula validada como inexistente no login.
+ * Libera /register SOMENTE quando o usuário chegou pelo botão "Primeiro acesso" do login.
  * Se já houver usuário logado, envia para o dashboard correspondente.
  */
 export const registerGuard: CanActivateFn = (): boolean | UrlTree => {
@@ -27,7 +27,7 @@ export const registerGuard: CanActivateFn = (): boolean | UrlTree => {
   }
 
   const pendingRegistration = sessionStorage.getItem('pending_registration');
-  if (!pendingRegistration) {
+  if (pendingRegistration === null) {
     return router.createUrlTree(['/']);
   }
 

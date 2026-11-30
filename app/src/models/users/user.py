@@ -7,10 +7,10 @@ from src.core.clock import now
 from src.database.connection import Base
 
 
-class Student(Base):
+class User(Base):
     """Usuario do sistema (tabela "Users" do diagrama): aluno ou professor."""
 
-    __tablename__ = "students"
+    __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     registration: Mapped[str] = mapped_column(

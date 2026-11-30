@@ -25,18 +25,61 @@
       </button>
     </header>
 
+    <section class="class-controls">
+      <div class="control-field">
+        <label for="subject" class="control-label">Disciplina</label>
+        <select id="subject" class="control-input" (change)="onSubjectChange($event)">
+          @if (subjects().length === 0) {
+            <option value="">Nenhuma disciplina</option>
+          }
+          @for (subject of subjects(); track subject.id) {
+            <option [value]="subject.id" [selected]="subject.id === selectedSubjectId()">
+              {{ subject.name }}
+            </option>
+          }
+        </select>
+      </div>
+
+      <div class="control-field">
+        <label for="room" class="control-label">Sala</label>
+        <input
+          id="room"
+          type="text"
+          class="control-input"
+          placeholder="Ex.: Lab 04"
+          maxlength="50"
+          [class.input-error]="roomError()"
+          [value]="room()"
+          (input)="onRoomInput($event)"
+        />
+      </div>
+
+      <button type="button" class="btn-manage" (click)="goToSubjects()">Gerenciar disciplinas</button>
+
+      @if (feedback()) {
+        <p class="feedback" role="alert">{{ feedback() }}</p>
+      }
+    </section>
+
     <!-- Grid Superior: Calendário + Resumo de Chamada -->
     <section class="widgets-grid">
       <article class="widget-card calendar-card">
-        <mat-calendar [dateClass]="dateClass" />
+        <mat-calendar
+          [selected]="selectedDate()"
+          [dateClass]="dateClass"
+          (selectedChange)="onDateSelected($event)"
+        />
       </article>
 
       <article class="widget-card stats-card">
-        <h2 class="widget-title">Chamada Hoje</h2>
+        <h2 class="widget-title">Chamada</h2>
         <div class="stats-box">
           <span class="stats-number">{{ presentCount() }}/{{ totalStudents() }}</span>
           <span class="stats-label">alunos presentes</span>
         </div>
+        @if (pendingCount() > 0) {
+          <span class="pending-count">{{ pendingCount() }} aguardando aprovação</span>
+        }
         <div class="stats-pill">
           {{ selectedDate().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) }}
         </div>
@@ -47,14 +90,23 @@
     <section class="students-panel" aria-label="Lista de chamada da turma">
       <div class="panel-header">
         <h3>Diário de Classe</h3>
-        <span class="hint-text">Toque para alternar</span>
+        <span class="hint-text">
+          {{ isTodaySelected() ? 'Toque para alternar' : 'Somente leitura' }}
+        </span>
       </div>
+
+      @if (subjects().length === 0) {
+        <p class="empty-state">Crie uma disciplina em "Gerenciar disciplinas" para fazer a chamada.</p>
+      } @else if (!isLoadingClass() && classStudents().length === 0) {
+        <p class="empty-state">Nenhum aluno vinculado a esta disciplina.</p>
+      }
 
       <div class="students-scroll">
         @for (student of classStudents(); track student.registration) {
           <div
             class="student-row"
             [class.is-present]="student.presentToday"
+            [class.is-pending]="student.status === 'pending'"
             (click)="toggleStudentPresence(student)"
           >
             <div class="student-left">
@@ -66,9 +118,45 @@
             </div>
 
             <div class="student-right">
-              @if (student.presentToday) {
+              @if (student.status === 'pending') {
+                <span class="status-badge pending">
+                  Aguardando {{ student.lastCheckIn ? '(' + formatTime(student.lastCheckIn) + ')' : '' }}
+                  {{ student.room ? '· ' + student.room : '' }}
+                </span>
+                <div class="review-actions">
+                  <button
+                    type="button"
+                    class="btn-review approve"
+                    [disabled]="isSaving()"
+                    (click)="reviewPresence(student, 'approved', $event)"
+                  >
+                    Aprovar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-review reject"
+                    [disabled]="isSaving()"
+                    (click)="reviewPresence(student, 'rejected', $event)"
+                  >
+                    Recusar
+                  </button>
+                </div>
+              } @else if (student.status === 'rejected') {
+                <span class="status-badge rejected">Recusada</span>
+                <div class="review-actions">
+                  <button
+                    type="button"
+                    class="btn-review approve"
+                    [disabled]="isSaving()"
+                    (click)="reviewPresence(student, 'approved', $event)"
+                  >
+                    Aprovar
+                  </button>
+                </div>
+              } @else if (student.presentToday) {
                 <span class="status-badge present">
                   Presente {{ student.lastCheckIn ? '(' + formatTime(student.lastCheckIn) + ')' : '' }}
+                  {{ student.room ? '· ' + student.room : '' }}
                 </span>
               } @else {
                 <span class="status-badge absent">Ausente</span>

@@ -30,4 +30,8 @@ export class ApiService {
   patch<T, B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {
     return this.http.patch<T>(`${this.env.apiUrl}/${endpoint}`, body, options);
   }
+
+  delete<T = void>(endpoint: string, options?: RequestOptions): Observable<T> {
+    return this.http.delete<T>(`${this.env.apiUrl}/${endpoint}`, options);
+  }
 }

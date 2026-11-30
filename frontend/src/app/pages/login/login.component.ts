@@ -22,7 +22,7 @@ export class LoginComponent {
   readonly errorMessage = signal<string | null>(null);
 
   readonly loginForm = this.fb.nonNullable.group({
-    registration: ['', [Validators.required, Validators.minLength(1)]],
+    registration: ['', [Validators.required, Validators.minLength(4)]],
   });
 
   async onSubmit(): Promise<void> {
@@ -43,41 +43,45 @@ export class LoginComponent {
     const registration = this.loginForm.controls.registration.value.trim();
 
     try {
-      // 1. Tenta buscar diretamente por ID / matrícula
+      // 1. Login pela matrícula: POST /api/v1/auth/login
       const user = await firstValueFrom(
-        this.apiService.get<StudentProfile>(`students/${registration}`)
+        this.apiService.post<StudentProfile, { registration: string }>('auth/login', {
+          registration,
+        })
       );
 
       await this.enterDashboard(user);
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 404) {
-        // 2. Fallback: busca na listagem caso o endpoint /students/{id} aceite apenas ID numérico
-        try {
-          const response = await firstValueFrom(
-            this.apiService.get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('students')
-          );
-          const list = Array.isArray(response) ? response : (response?.items ?? response?.data ?? []);
-          const found = list.find((s) => String(s.registration).trim() === registration);
-
-          if (found) {
-            await this.enterDashboard(found);
-            return;
-          }
-        } catch {
-          // Segue para registro se não existir na listagem
-        }
-
-        // 3. Não existe na base -> libera /register exclusivamente para cadastro de aluno
-        sessionStorage.setItem('pending_registration', registration);
-        await this.router.navigate(['/register'], {
-          state: { registration },
-        });
+        this.errorMessage.set('Usuário não encontrado');
+      } else if (error instanceof HttpErrorResponse && error.status === 422) {
+        this.errorMessage.set('A matrícula deve ter pelo menos 4 caracteres.');
       } else {
         this.errorMessage.set('Não foi possível conectar ao servidor. Verifique a API.');
       }
     } finally {
       this.isLoading.set(false);
     }
+  }
+
+  async onFirstAccess(): Promise<void> {
+    if (this.isLoading()) {
+      return;
+    }
+
+    this.errorMessage.set(null);
+
+    localStorage.removeItem('current_user');
+    localStorage.removeItem('student_id');
+    localStorage.removeItem('student_registration');
+
+    const registration = this.loginForm.controls.registration.value.trim();
+
+    // Libera /register para o cadastro do primeiro acesso
+    sessionStorage.setItem('pending_registration', registration);
+    await this.router.navigate(['/register'], {
+      state: { registration },
+    });
   }
 
   private async enterDashboard(user: StudentProfile): Promise<void> {
