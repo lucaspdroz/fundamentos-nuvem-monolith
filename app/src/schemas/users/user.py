@@ -4,6 +4,13 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Turn = Literal["Manhã", "Tarde", "Noite"]
+Course = Literal[
+    "Análise e Desenvolvimento de Sistemas",
+    "Ciência da Computação",
+    "Engenharia de Software",
+    "Sistemas de Informação",
+    "Não se aplica",
+]
 AttendanceStatus = Literal["present", "warning", "default"]
 
 
@@ -12,7 +19,7 @@ class UserBase(BaseModel):
 
     full_name: str = Field(min_length=3, max_length=150)
     avatar: str = Field(min_length=1, max_length=500)
-    course: str = Field(min_length=1, max_length=150)
+    course: Course
     turn: Turn
     professor: bool = False
 
@@ -30,6 +37,8 @@ class UserRead(UserBase):
 
     id: int
     registration: str
+    course: str
+    turn: str
     created_at: datetime
     updated_at: datetime
 

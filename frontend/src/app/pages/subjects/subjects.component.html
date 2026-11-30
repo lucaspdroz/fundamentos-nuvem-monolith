@@ -1,0 +1,174 @@
+<main class="subjects-screen">
+  <div class="mobile-frame">
+    <header class="page-header">
+      <h1 class="page-title">Disciplinas</h1>
+      <button type="button" class="btn-secondary" (click)="back()">Voltar</button>
+    </header>
+
+    <section class="card">
+      <h2 class="card-title">Nova disciplina</h2>
+      <div class="inline-form">
+        <input
+          type="text"
+          class="text-input"
+          placeholder="Nome da disciplina"
+          [value]="newName()"
+          (input)="newName.set(valueOf($event))"
+          (keydown.enter)="createSubject()"
+        />
+        <button type="button" class="btn-primary" [disabled]="isBusy()" (click)="createSubject()">
+          Criar
+        </button>
+      </div>
+    </section>
+
+    @if (message(); as msg) {
+      <p
+        class="message"
+        [class.message-error]="msg.type === 'error'"
+        [class.message-success]="msg.type === 'success'"
+        role="status"
+      >
+        {{ msg.text }}
+      </p>
+    }
+
+    <section class="card">
+      <h2 class="card-title">Minhas disciplinas</h2>
+
+      @if (subjects().length === 0) {
+        <p class="empty">Você ainda não está vinculado a nenhuma disciplina.</p>
+      }
+
+      <ul class="subject-list">
+        @for (subject of subjects(); track subject.id) {
+          <li class="subject-item" [class.is-open]="selected()?.id === subject.id">
+            <button type="button" class="subject-summary" (click)="selectSubject(subject.id)">
+              <span class="subject-name">{{ subject.name }}</span>
+              <span class="subject-meta">
+                {{ subject.students_count }} aluno(s) · {{ professorNames(subject) }}
+              </span>
+            </button>
+
+            @if (selected(); as detail) {
+              @if (detail.id === subject.id) {
+                <div class="subject-detail">
+                  <div class="field">
+                    <label class="field-label" [for]="'rename-' + detail.id">Nome</label>
+                    <div class="inline-form">
+                      <input
+                        [id]="'rename-' + detail.id"
+                        type="text"
+                        class="text-input"
+                        [value]="renameValue()"
+                        (input)="renameValue.set(valueOf($event))"
+                      />
+                      <button
+                        type="button"
+                        class="btn-secondary"
+                        [disabled]="isBusy()"
+                        (click)="renameSubject()"
+                      >
+                        Salvar
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <span class="field-label">Professores</span>
+                    <ul class="member-list">
+                      @for (professor of detail.professors; track professor.id) {
+                        <li class="member">
+                          <span class="member-name">{{ professor.avatar }} {{ professor.full_name }}</span>
+                          @if (detail.professors.length > 1) {
+                            <button
+                              type="button"
+                              class="btn-link"
+                              [disabled]="isBusy()"
+                              (click)="removeProfessor(professor.id)"
+                            >
+                              Remover
+                            </button>
+                          }
+                        </li>
+                      }
+                    </ul>
+                    <div class="inline-form">
+                      <select
+                        class="text-input"
+                        [value]="professorToAdd()"
+                        (change)="professorToAdd.set(valueOf($event))"
+                      >
+                        <option value="">Adicionar professor...</option>
+                        @for (user of availableProfessors(); track user.id) {
+                          <option [value]="user.id">{{ user.full_name }} ({{ user.registration }})</option>
+                        }
+                      </select>
+                      <button
+                        type="button"
+                        class="btn-secondary"
+                        [disabled]="isBusy() || !professorToAdd()"
+                        (click)="addProfessor()"
+                      >
+                        Adicionar
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <span class="field-label">Alunos</span>
+                    @if (detail.students.length === 0) {
+                      <p class="empty">Nenhum aluno vinculado.</p>
+                    }
+                    <ul class="member-list">
+                      @for (student of detail.students; track student.id) {
+                        <li class="member">
+                          <span class="member-name">
+                            {{ student.avatar }} {{ student.full_name }}
+                            <small>({{ student.registration }})</small>
+                          </span>
+                          <button
+                            type="button"
+                            class="btn-link"
+                            [disabled]="isBusy()"
+                            (click)="removeStudent(student.id)"
+                          >
+                            Remover
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                    <div class="inline-form">
+                      <select
+                        class="text-input"
+                        [value]="studentToAdd()"
+                        (change)="studentToAdd.set(valueOf($event))"
+                      >
+                        <option value="">Adicionar aluno...</option>
+                        @for (user of availableStudents(); track user.id) {
+                          <option [value]="user.id">{{ user.full_name }} ({{ user.registration }})</option>
+                        }
+                      </select>
+                      <button
+                        type="button"
+                        class="btn-secondary"
+                        [disabled]="isBusy() || !studentToAdd()"
+                        (click)="addStudent()"
+                      >
+                        Adicionar
+                      </button>
+                    </div>
+                  </div>
+
+                  <button type="button" class="btn-danger" [disabled]="isBusy()" (click)="deleteSubject()">
+                    Excluir disciplina
+                  </button>
+                </div>
+              }
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+</main>

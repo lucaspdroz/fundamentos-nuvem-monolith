@@ -17,35 +17,59 @@ APP_DIR=/opt/classmate
 ENV_FILE="$APP_DIR/api.env"
 REGISTRY="${IMAGE%%/*}"
 
+database_stack_exists() {
+  local output
+  if output=$(aws cloudformation describe-stacks \
+    --region "$REGION" \
+    --stack-name "$DATABASE_STACK" \
+    --query "Stacks[0].StackStatus" \
+    --output text 2>&1); then
+    return 0
+  fi
+  if grep -q "does not exist" <<< "$output"; then
+    return 1
+  fi
+  echo "Erro ao consultar a stack $DATABASE_STACK: $output" >&2
+  exit 1
+}
+
 database_output() {
   aws cloudformation describe-stacks \
     --region "$REGION" \
     --stack-name "$DATABASE_STACK" \
     --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" \
-    --output text 2>/dev/null || true
+    --output text
 }
 
 write_env_file() {
   echo "AWS_REGION=$REGION"
 
-  local secret_arn
-  secret_arn=$(database_output DatabaseSecretArn)
-
-  if [ -z "$secret_arn" ] || [ "$secret_arn" = "None" ]; then
-    echo "Stack $DATABASE_STACK nao encontrada: usando SQLite local" >&2
+  if ! database_stack_exists; then
+    echo "Stack $DATABASE_STACK nao existe: usando SQLite local" >&2
     echo "DATABASE_URL=sqlite:////app/data/classmate.db"
     return
   fi
 
-  echo "Usando o banco RDS da stack $DATABASE_STACK" >&2
-  echo "DB_HOST=$(database_output DbEndpointAddress)"
-  echo "DB_PORT=$(database_output DbPort)"
-  aws secretsmanager get-secret-value \
+  local secret_arn host port credentials
+  secret_arn=$(database_output DatabaseSecretArn)
+  host=$(database_output DbEndpointAddress)
+  port=$(database_output DbPort)
+
+  if [ -z "$secret_arn" ] || [ "$secret_arn" = "None" ] || [ -z "$host" ] || [ "$host" = "None" ]; then
+    echo "A stack $DATABASE_STACK existe, mas ainda nao tem os outputs do banco (criacao em andamento ou falhou)" >&2
+    exit 1
+  fi
+
+  credentials=$(aws secretsmanager get-secret-value \
     --region "$REGION" \
     --secret-id "$secret_arn" \
     --query SecretString \
-    --output text \
-    | python3 -c 'import json, sys; s = json.load(sys.stdin); print("DB_USER=" + s["username"]); print("DB_PASSWORD=" + s["password"]); print("DB_NAME=" + s["dbname"])'
+    --output text)
+
+  echo "Usando o banco RDS $host (stack $DATABASE_STACK)" >&2
+  echo "DB_HOST=$host"
+  echo "DB_PORT=$port"
+  python3 -c 'import json, sys; s = json.load(sys.stdin); print("DB_USER=" + s["username"]); print("DB_PASSWORD=" + s["password"]); print("DB_NAME=" + s["dbname"])' <<< "$credentials"
 }
 
 mkdir -p "$APP_DIR/data"

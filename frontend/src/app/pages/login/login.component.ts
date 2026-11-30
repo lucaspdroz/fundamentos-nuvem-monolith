@@ -53,33 +53,33 @@ export class LoginComponent {
       await this.enterDashboard(user);
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 404) {
-        // 2. Fallback: busca na listagem GET /api/v1/users
-        try {
-          const response = await firstValueFrom(
-            this.apiService.get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('users')
-          );
-          const list = Array.isArray(response) ? response : (response?.items ?? response?.data ?? []);
-          const found = list.find((s) => String(s.registration).trim() === registration);
-
-          if (found) {
-            await this.enterDashboard(found);
-            return;
-          }
-        } catch {
-          // Segue para registro se não existir na listagem
-        }
-
-        // 3. Não existe na base -> libera /register exclusivamente para cadastro de aluno
-        sessionStorage.setItem('pending_registration', registration);
-        await this.router.navigate(['/register'], {
-          state: { registration },
-        });
+        this.errorMessage.set('Usuário não encontrado');
       } else {
         this.errorMessage.set('Não foi possível conectar ao servidor. Verifique a API.');
       }
     } finally {
       this.isLoading.set(false);
     }
+  }
+
+  async onFirstAccess(): Promise<void> {
+    if (this.isLoading()) {
+      return;
+    }
+
+    this.errorMessage.set(null);
+
+    localStorage.removeItem('current_user');
+    localStorage.removeItem('student_id');
+    localStorage.removeItem('student_registration');
+
+    const registration = this.loginForm.controls.registration.value.trim();
+
+    // Libera /register para o cadastro do primeiro acesso
+    sessionStorage.setItem('pending_registration', registration);
+    await this.router.navigate(['/register'], {
+      state: { registration },
+    });
   }
 
   private async enterDashboard(user: StudentProfile): Promise<void> {

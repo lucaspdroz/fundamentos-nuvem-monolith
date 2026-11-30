@@ -5,6 +5,8 @@ export interface AttendanceRecord {
   present: boolean;
   isToday?: boolean;
   absenceReason?: string;
+  subjectId?: number;
+  status?: 'pending' | 'approved' | 'rejected';
 }
 
 export interface StudentData {

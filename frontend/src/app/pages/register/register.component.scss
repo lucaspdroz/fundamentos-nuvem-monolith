@@ -8,8 +8,10 @@
 .register-screen {
   min-height: 100dvh;
   display: flex;
+  align-items: center;
   justify-content: center;
   padding: 1rem;
+  box-sizing: border-box;
 }
 
 .mobile-frame {
@@ -25,7 +27,7 @@
   gap: 1.25rem;
 }
 
-/* Círculo vermelho/suave superior do wireframe */
+/* Círculo superior do wireframe (preview do avatar) */
 .top-avatar-area {
   display: flex;
   justify-content: flex-start;
@@ -36,8 +38,8 @@
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  background-color: #fecaca;
-  border: 1.5px solid #ef4444;
+  background-color: #e4ead6;
+  border: 1px solid #c3cfab;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -53,14 +55,12 @@
 
 /* Card externo e card interno do wireframe */
 .outer-card {
-  flex: 1;
   border: 1px solid #cbd5e1;
   border-radius: 24px;
   padding: 1rem;
   background: #f8fafc;
   display: flex;
   flex-direction: column;
-  justify-content: center;
 }
 
 .inner-form-card {
@@ -73,16 +73,23 @@
   gap: 0.7rem;
 }
 
+.form-title {
+  margin: 0 0 0.3rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #2b2a24;
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
 
   label {
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: #334155;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
   input,
@@ -111,6 +118,47 @@
   }
 }
 
+.field-group input.input-error,
+.field-group select.input-error {
+  border-color: #b4412f;
+  background-color: #fbefec;
+}
+
+.field-hint {
+  font-size: 0.75rem;
+  color: #b4412f;
+}
+
+.field-group .field-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.field-group .checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  height: 38px;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  font-size: 0.88rem;
+  font-weight: 400;
+  color: #0f172a;
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    margin: 0;
+    accent-color: #3d6b35;
+    cursor: pointer;
+  }
+}
+
 .error-msg {
   margin: 0;
   font-size: 0.8rem;
@@ -132,6 +180,28 @@
 
   &:hover:not(:disabled) {
     filter: brightness(1.06);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.btn-back {
+  height: 42px;
+  border: 1px solid #b89a7a;
+  border-radius: 12px;
+  background-color: transparent;
+  color: #7a4f2e;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background-color: #f3ece2;
+    border-color: #7a4f2e;
   }
 
   &:disabled {

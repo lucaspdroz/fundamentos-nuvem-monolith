@@ -294,3 +294,149 @@
     color: #991b1b;
   }
 }
+
+.class-controls {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 0.5rem 0.6rem;
+  align-items: end;
+}
+
+.control-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.control-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #5c5546;
+}
+
+.control-input {
+  height: 40px;
+  padding: 0 0.7rem;
+  border-radius: 10px;
+  border: 1px solid #d6cfbd;
+  background-color: #fbfaf6;
+  font-size: 0.9rem;
+  color: #2b2a24;
+  min-width: 0;
+
+  &:focus {
+    outline: none;
+    border-color: #3d6b35;
+    background-color: #ffffff;
+  }
+
+  &.input-error {
+    border-color: #b4412f;
+    background-color: #fbefec;
+  }
+}
+
+.btn-manage {
+  grid-column: 1 / -1;
+  height: 38px;
+  border: 1px solid #b89a7a;
+  border-radius: 10px;
+  background-color: transparent;
+  color: #7a4f2e;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    background-color: #f3ece2;
+    border-color: #7a4f2e;
+  }
+}
+
+.feedback {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background-color: #f6e6e1;
+  color: #8f3324;
+  font-size: 0.82rem;
+}
+
+.empty-state {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.85rem;
+  color: #6f6857;
+}
+
+.student-row.is-pending {
+  border-left-color: #c8902e;
+}
+
+.student-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+}
+
+.status-badge.pending {
+  background: #fbf0d9;
+  color: #8a5a12;
+}
+
+.status-badge.rejected {
+  background: #f6e6e1;
+  color: #8f3324;
+}
+
+.review-actions {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.btn-review {
+  height: 26px;
+  padding: 0 0.6rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &.approve {
+    border: none;
+    background-color: #3d6b35;
+    color: #ffffff;
+
+    &:hover:not(:disabled) {
+      background-color: #33592c;
+    }
+  }
+
+  &.reject {
+    border: 1px solid #d9b3aa;
+    background-color: transparent;
+    color: #8f3324;
+
+    &:hover:not(:disabled) {
+      background-color: #f6e6e1;
+    }
+  }
+}
+
+.pending-count {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #8a5a12;
+  background: #fbf0d9;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+}

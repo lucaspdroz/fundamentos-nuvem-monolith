@@ -32,7 +32,69 @@
   justify-content: space-between;
 }
 
+.btn-logout {
+  flex-shrink: 0;
+  padding: 0.4rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+  }
+}
+
+.user-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.user-info {
+  min-width: 0;
+
+  .name-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .role-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background: #2e6f40;
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+
+  p {
+    margin: 0.15rem 0 0;
+    font-size: 0.78rem;
+    color: #64748b;
+  }
+}
+
 .avatar-circle {
+  flex-shrink: 0;
   width: 46px;
   height: 46px;
   border-radius: 50%;
@@ -105,9 +167,38 @@
       display: none;
     }
 
+    .mat-calendar-body-cell-container {
+      padding-top: 5.357% !important;
+      padding-bottom: 5.357% !important;
+    }
+
+    .mat-calendar-body-cell-content {
+      width: auto;
+      aspect-ratio: 1 / 1;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .mat-calendar-body-selected {
+      background-color: #eef5f0;
+      color: #1e4d2b;
+      box-shadow: inset 0 0 0 2px #2e6f40;
+    }
+
     /* Dias sem aula ficam discretos para focar nos dias letivos */
     .day-non-class .mat-calendar-body-cell-content {
       opacity: 0.3;
+    }
+
+    .day-non-class .mat-calendar-body-selected {
+      opacity: 1;
+    }
+
+    .day-pending .mat-calendar-body-cell-content {
+      background-color: #fbf0d9 !important;
+      border: 2px solid #c8902e !important;
+      color: #8a5a12 !important;
+      font-weight: 700;
     }
 
     /* Hoje: pendente (vermelho) */
@@ -145,7 +236,7 @@
 /* Widgets Superiores */
 .widgets-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 0.75rem;
 }
 
@@ -213,33 +304,6 @@
   }
 }
 
-/* Notificações */
-.notification-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.notification-pill {
-  padding: 0.45rem 0.6rem;
-  border-radius: 10px;
-  font-size: 0.73rem;
-  font-weight: 500;
-  line-height: 1.25;
-
-  &.pill-red {
-    background-color: #fecaca;
-    border: 1px solid #f87171;
-    color: #7f1d1d;
-  }
-
-  &.pill-blue {
-    background-color: #bae6fd;
-    border: 1px solid #38bdf8;
-    color: #0c4a6e;
-  }
-}
-
 /* Lista de Presença (Card Azul Central) */
 .attendance-panel {
   flex: 1;
@@ -279,6 +343,28 @@
       color: #b91c1c;
     }
   }
+}
+
+.btn-clear-date {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  cursor: pointer;
+
+  &:hover {
+    background: #ffffff;
+  }
+}
+
+.empty-day {
+  font-size: 0.82rem;
+  color: #475569;
+  text-align: center;
+  padding: 1rem 0;
 }
 
 .attendance-scroll {
@@ -343,6 +429,71 @@
 }
 
 /* Botão Inferior */
+.bottom-action {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.room-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.room-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.room-input {
+  height: 44px;
+  padding: 0 0.85rem;
+  border-radius: 10px;
+  border: 1px solid #d6cfbd;
+  background-color: #fbfaf6;
+  font-size: 0.95rem;
+  color: #2b2a24;
+  transition: border-color 0.15s ease;
+
+  &::placeholder {
+    color: #9a917d;
+  }
+
+  &:focus {
+    outline: none;
+    background-color: #ffffff;
+    border-color: #3d6b35;
+  }
+
+  &.input-error {
+    border-color: #b4412f;
+    background-color: #fbefec;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+.room-hint {
+  font-size: 0.78rem;
+  color: #b4412f;
+}
+
+.subject-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.check-in-hint {
+  font-size: 0.82rem;
+  color: #6f6857;
+  text-align: center;
+}
+
 .btn-check-presence {
   width: 100%;
   height: 52px;
@@ -366,117 +517,22 @@
     cursor: default;
   }
 
-  &:disabled:not(.confirmed) {
+  &.awaiting {
+    background-color: #fbf0d9;
+    border-color: #c8902e;
+    color: #8a5a12;
+    cursor: default;
+  }
+
+  &.refused {
+    background-color: #f6e6e1;
+    border-color: #b4412f;
+    color: #8f3324;
+    cursor: default;
+  }
+
+  &:disabled:not(.confirmed):not(.awaiting):not(.refused) {
     opacity: 0.6;
     cursor: not-allowed;
-  }
-}
-
-/* Modal Crítico & Slide to Unlock */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.25rem;
-  z-index: 50;
-}
-
-.alert-modal {
-  width: 100%;
-  max-width: 360px;
-  background: #ffffff;
-  border-radius: 24px;
-  padding: 1.75rem 1.5rem;
-  text-align: center;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
-
-  .alert-icon {
-    font-size: 2.5rem;
-    margin-bottom: 0.5rem;
-  }
-
-  h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1.2rem;
-    color: #b91c1c;
-  }
-
-  p {
-    margin: 0 0 1.5rem;
-    font-size: 0.9rem;
-    line-height: 1.45;
-    color: #334155;
-  }
-}
-
-.slide-unlock-container {
-  position: relative;
-  width: 100%;
-  height: 52px;
-  background: #f1f5f9;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 999px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.slide-fill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  background: linear-gradient(90deg, #86efac, #2e6f40);
-  pointer-events: none;
-}
-
-.slide-label {
-  position: relative;
-  z-index: 1;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #475569;
-  pointer-events: none;
-  user-select: none;
-}
-
-.slide-range-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 1;
-  background: transparent;
-  appearance: none;
-  -webkit-appearance: none;
-  z-index: 2;
-  cursor: grab;
-
-  &::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: #2e6f40;
-    border: 3px solid #ffffff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-    cursor: grab;
-  }
-
-  &::-moz-range-thumb {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: #2e6f40;
-    border: 3px solid #ffffff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-    cursor: grab;
   }
 }

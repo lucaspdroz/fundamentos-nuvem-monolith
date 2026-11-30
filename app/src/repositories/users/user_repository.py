@@ -1,8 +1,9 @@
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from src.database.transaction import commit_or_raise_duplicate
 from src.models.presences.presence import Presence
+from src.models.subjects.subject import SubjectProfessor, SubjectStudent
 from src.models.users.user import User
 
 
@@ -45,5 +46,10 @@ class UserRepository:
 
     def delete(self, user: User) -> None:
         self.db.execute(delete(Presence).where(Presence.user_id == user.id))
+        self.db.execute(
+            update(Presence).where(Presence.reviewed_by == user.id).values(reviewed_by=None)
+        )
+        self.db.execute(delete(SubjectProfessor).where(SubjectProfessor.user_id == user.id))
+        self.db.execute(delete(SubjectStudent).where(SubjectStudent.user_id == user.id))
         self.db.delete(user)
         self.db.commit()

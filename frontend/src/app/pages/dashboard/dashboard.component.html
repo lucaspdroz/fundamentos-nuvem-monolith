@@ -2,50 +2,78 @@
   <div class="mobile-frame">
     <!-- Topo: Avatar + Sino de Notificação -->
     <header class="top-bar">
-      <div class="avatar-circle" [title]="student()?.name || 'Aluno'">
-        @if (student()?.avatarUrl) {
-          <img [src]="student()?.avatarUrl" alt="Avatar do aluno" />
-        } @else {
-          <span>🧉</span>
-        }
+      <div class="user-identity">
+        <div class="avatar-circle" [title]="student()?.name || 'Aluno'">
+          @if (student()?.avatarUrl) {
+            <img [src]="student()?.avatarUrl" alt="Avatar do aluno" />
+          } @else {
+            <span>🧉</span>
+          }
+        </div>
+        <div class="user-info">
+          <div class="name-row">
+            <h1>{{ student()?.name || 'Aluno' }}</h1>
+            <span class="role-badge">Aluno</span>
+          </div>
+          @if (student()?.registration) {
+            <p>Matrícula: {{ student()?.registration }}</p>
+          }
+        </div>
       </div>
+
+      <button type="button" class="btn-logout" (click)="logout()" title="Sair">
+        Sair
+      </button>
     </header>
 
-    <!-- Cards Superiores: Calendário de Aulas & Notificações -->
+    <section class="subject-filter">
+      <label for="subject" class="room-label">Disciplina</label>
+      <select
+        id="subject"
+        class="room-input"
+        [disabled]="isCheckingIn()"
+        (change)="onSubjectChange($event)"
+      >
+        <option value="" [selected]="selectedSubjectId() === null">Geral (todas as disciplinas)</option>
+        @for (subject of subjects(); track subject.id) {
+          <option [value]="subject.id" [selected]="subject.id === selectedSubjectId()">
+            {{ subject.name }}
+          </option>
+        }
+      </select>
+    </section>
+
+    <!-- Card Superior: Calendário de Aulas -->
     <section class="widgets-grid">
       <!-- Calendário focado nos dias de aula -->
       <article class="widget-card calendar-card">
-  <mat-calendar [dateClass]="dateClass" />
-</article>
-
-      <!-- Notificações Mockadas -->
-      <article class="widget-card notification-card">
-        <h2 class="widget-title">Notification</h2>
-        <div class="notification-list">
-          @for (note of notifications(); track note.id) {
-            <div
-              class="notification-pill"
-              [class.pill-red]="note.type === 'alert'"
-              [class.pill-blue]="note.type === 'info'"
-            >
-              {{ note.title }}
-            </div>
-          }
-        </div>
+        <mat-calendar
+          [selected]="selectedDate()"
+          [dateClass]="dateClass"
+          (selectedChange)="onDateSelected($event)"
+        />
       </article>
     </section>
 
     <!-- Lista de Presença do Semestre -->
     <section class="attendance-panel" aria-label="Lista de presença do semestre">
       <div class="panel-header">
-        <h3>Presenças do Semestre</h3>
-        <span class="absence-counter" [class.danger]="totalAbsences() > 5">
-          Faltas: {{ totalAbsences() }}
-        </span>
+        @if (selectedDate(); as date) {
+          <h3>Presenças em {{ formatDayLabel(date) }}</h3>
+          <button type="button" class="btn-clear-date" (click)="clearDateFilter()">Ver todas</button>
+        } @else {
+          <h3>Presenças do Semestre</h3>
+          <span class="absence-counter" [class.danger]="totalAbsences() > 5">
+            Faltas: {{ totalAbsences() }}
+          </span>
+        }
       </div>
 
       <div class="attendance-scroll">
-        @for (item of student()?.attendanceList; track item.id) {
+        @if (selectedDate() && visibleAttendance().length === 0) {
+          <span class="empty-day">Nenhum registro de aula neste dia.</span>
+        }
+        @for (item of visibleAttendance(); track item.id) {
           <div class="attendance-row" [class.row-absent]="!item.present && !item.isToday">
             <div class="row-main">
               <span class="row-day">{{ formatDayLabel(item.date) }}</span>
@@ -54,8 +82,8 @@
             </div>
 
             <div class="row-status">
-              @if (item.isToday && !item.present) {
-                <span class="tag tag-today">Hoje (Pendente)</span>
+              @if (item.status === 'pending') {
+                <span class="tag tag-today">Aguardando aprovação</span>
               } @else if (item.present) {
                 <span class="tag tag-present">Presente</span>
               } @else {
@@ -71,55 +99,65 @@
 
     <!-- Botão Inferior: Check presence -->
     <footer class="bottom-action">
+      @if (isOtherDaySelected()) {
+        <span class="check-in-hint">
+          A presença só pode ser registrada no dia de hoje.
+          <button type="button" class="btn-clear-date" (click)="clearDateFilter()">Voltar para hoje</button>
+        </span>
+      } @else {
+      @if (selectedSubjectId() === null) {
+        <span class="check-in-hint">
+          @if (subjects().length === 0) {
+            Você ainda não está vinculado a nenhuma disciplina.
+          } @else {
+            Selecione uma disciplina acima para registrar presença.
+          }
+        </span>
+      } @else if (!isTodayConfirmed()) {
+        <div class="room-field">
+          <label for="room" class="room-label">Sala</label>
+          <input
+            id="room"
+            type="text"
+            class="room-input"
+            placeholder="Em qual sala você está? Ex.: Lab 04"
+            [class.input-error]="roomError()"
+            [value]="roomInput()"
+            [disabled]="isCheckingIn()"
+            (input)="onRoomInput($event)"
+          />
+          @if (roomError()) {
+            <span class="room-hint">Informe a sala para registrar a presença.</span>
+          }
+        </div>
+      }
+
+      @if (checkInError()) {
+        <span class="room-hint" role="alert">{{ checkInError() }}</span>
+      }
+
       <button
         type="button"
         class="btn-check-presence"
-        [class.confirmed]="isTodayConfirmed()"
-        [disabled]="isTodayConfirmed() || isCheckingIn()"
+        [class.confirmed]="todayStatus() === 'approved'"
+        [class.awaiting]="todayStatus() === 'pending'"
+        [class.refused]="todayStatus() === 'rejected'"
+        [disabled]="isTodayConfirmed() || isCheckingIn() || selectedSubjectId() === null"
         (click)="onCheckPresence()"
       >
         @if (isCheckingIn()) {
           Confirming...
+        } @else if (todayStatus() === 'pending') {
+          Aguardando aprovação do professor
+        } @else if (todayStatus() === 'rejected') {
+          Presença recusada pelo professor
         } @else if (isTodayConfirmed()) {
           Presence checked ✓
         } @else {
           Check presence
         }
       </button>
+      }
     </footer>
   </div>
-
-  <!-- Modal Crítico (> 5 Faltas) com Slide-to-Unlock -->
-  @if (showAbsenceAlert()) {
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="alert-title">
-      <div class="alert-modal">
-        <div class="alert-icon">⚠️</div>
-        <h2 id="alert-title">Atenção ao limite de faltas!</h2>
-        <p>
-          Você já acumulou <strong>{{ totalAbsences() }} faltas</strong> neste semestre.
-          Evite novas ausências para não comprometer sua aprovação.
-        </p>
-
-        <div class="slide-unlock-container">
-          <div
-            class="slide-fill"
-            [style.width.%]="slideProgress()"
-          ></div>
-          <span class="slide-label" [style.opacity]="1 - slideProgress() / 100">
-            Deslize para confirmar leitura →
-          </span>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            [value]="slideProgress()"
-            (input)="onSlideInput($event)"
-            (change)="onSlideRelease()"
-            aria-label="Deslize até o final para fechar o alerta"
-            class="slide-range-input"
-          />
-        </div>
-      </div>
-    </div>
-  }
 </main>

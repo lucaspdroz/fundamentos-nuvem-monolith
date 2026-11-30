@@ -13,8 +13,6 @@ interface StudentUpsertPayload {
   course: string;
   turn: string;
   professor: boolean;
-  room?: string;
-  proffesor?: string;
   presence?: string;
 }
 
@@ -36,35 +34,43 @@ export class RegisterComponent implements OnInit {
   private registration = '';
   private existingNumericId?: string | number;
   private isProfessor = false;
-  private existingCreatedAt?: Date;
 
   readonly now = new Date();
 
   readonly registerForm = this.fb.nonNullable.group({
+    registration: ['', [Validators.required, Validators.minLength(4)]],
     full_name: ['', [Validators.required, Validators.minLength(3)]],
     avatar: ['🧉', [Validators.required]],
     presence: [this.toDateTimeLocalString(this.now), [Validators.required]],
     course: ['', [Validators.required]],
     turn: ['Noite', [Validators.required]],
-    room: ['', [Validators.required]],
-    proffesor: ['', [Validators.required]],
-    created_at: [{ value: this.formatDisplayDate(this.now), disabled: true }],
+    professor: [false],
   });
 
   ngOnInit(): void {
     const state = history.state as { registration?: string };
-    this.registration = String(
+    const prefilled = String(
       state?.registration || sessionStorage.getItem('pending_registration') || ''
     ).trim();
 
-    if (!this.registration) {
-      this.router.navigate(['/']);
+    if (prefilled) {
+      this.registerForm.controls.registration.setValue(prefilled);
     }
   }
 
+  isInvalid(field: 'registration' | 'full_name' | 'avatar' | 'course' | 'turn'): boolean {
+    const control = this.registerForm.controls[field];
+    return control.invalid && (control.touched || control.dirty);
+  }
+
 async onSubmit(): Promise<void> {
-    if (this.registerForm.invalid || this.isSubmitting()) {
+    if (this.isSubmitting()) {
+      return;
+    }
+
+    if (this.registerForm.invalid) {
       this.registerForm.markAllAsTouched();
+      this.errorMessage.set('Preencha os campos destacados.');
       return;
     }
 
@@ -72,6 +78,7 @@ async onSubmit(): Promise<void> {
     this.errorMessage.set(null);
 
     const raw = this.registerForm.getRawValue();
+    this.registration = raw.registration.trim();
 
     const payload: StudentUpsertPayload = {
       registration: this.registration,
@@ -79,9 +86,7 @@ async onSubmit(): Promise<void> {
       avatar: raw.avatar.trim(),
       course: raw.course.trim(),
       turn: raw.turn,
-      professor: false, // Registro exclusivo para aluno
-      room: raw.room.trim(),
-      proffesor: raw.proffesor.trim(),
+      professor: raw.professor,
       presence: new Date(raw.presence).toISOString(),
     };
 
@@ -93,22 +98,14 @@ async onSubmit(): Promise<void> {
       await this.finishAndRedirect(savedStudent);
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 409) {
-        try {
-          const response = await firstValueFrom(
-            this.apiService.get<StudentProfile[] | { items?: StudentProfile[]; data?: StudentProfile[] }>('users')
-          );
-          const list = Array.isArray(response) ? response : (response?.items ?? response?.data ?? []);
-          const existing = list.find((s) => String(s.registration).trim() === this.registration);
+        this.registerForm.controls.registration.setErrors({ duplicated: true });
+        this.registerForm.controls.registration.markAsTouched();
+        this.errorMessage.set('Esta matrícula já está cadastrada. Use a tela de login para entrar.');
+        return;
+      }
 
-          if (existing) {
-            await this.finishAndRedirect(existing);
-            return;
-          }
-        } catch {
-          // Segue para exibição da mensagem abaixo se falhar
-        }
-
-        this.errorMessage.set('Esta matrícula já está cadastrada no sistema.');
+      if (error instanceof HttpErrorResponse && error.status === 422) {
+        this.errorMessage.set('Verifique os dados preenchidos.');
         return;
       }
 
@@ -117,6 +114,11 @@ async onSubmit(): Promise<void> {
       this.isSubmitting.set(false);
     }
 }
+
+  async onBack(): Promise<void> {
+    sessionStorage.removeItem('pending_registration');
+    await this.router.navigate(['/']);
+  }
 
   private async finishAndRedirect(user: StudentProfile): Promise<void> {
     const normalizedUser: StudentProfile = {
@@ -140,15 +142,5 @@ async onSubmit(): Promise<void> {
   private toDateTimeLocalString(date: Date): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  }
-
-  private formatDisplayDate(date: Date): string {
-    return date.toLocaleString('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
   }
 }

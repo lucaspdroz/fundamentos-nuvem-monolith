@@ -1,51 +1,108 @@
 import logging
-from datetime import date
+from datetime import date, datetime
 
 from src.core.clock import now, to_local_date, today
-from src.core.exceptions import ConflictError, DuplicateRecordError, NotFoundError
-from src.models.presences.presence import Presence
+from src.core.exceptions import (
+    ConflictError,
+    DuplicateRecordError,
+    ForbiddenError,
+    NotFoundError,
+)
+from src.models.presences.presence import PRESENCE_APPROVED, PRESENCE_PENDING, Presence
+from src.models.subjects.subject import Subject
 from src.models.users.user import User
 from src.repositories.presences.presence_repository import PresenceRepository
+from src.repositories.subjects.subject_repository import SubjectRepository
 from src.repositories.users.user_repository import UserRepository
-from src.schemas.presences.presence import AttendanceSummary, PresenceCreate, PresenceRead
+from src.schemas.presences.presence import (
+    AttendanceSummary,
+    PresenceCreate,
+    PresenceRead,
+    SubjectAbsences,
+)
 
 logger = logging.getLogger(__name__)
 
 
 class PresenceService:
-    def __init__(self, users: UserRepository, presences: PresenceRepository) -> None:
+    def __init__(
+        self,
+        users: UserRepository,
+        presences: PresenceRepository,
+        subjects: SubjectRepository,
+    ) -> None:
         self.users = users
         self.presences = presences
+        self.subjects = subjects
 
-    def check_in(self, user_id: int, data: PresenceCreate) -> Presence:
+    def check_in(self, user_id: int, data: PresenceCreate) -> PresenceRead:
+        """Presenca registrada pelo proprio aluno: fica pendente ate um professor da disciplina avaliar."""
         user = self._get_user(user_id)
+        subject = self._get_subject(data.subject_id)
+        if not self.subjects.is_student_of(subject.id, user.id):
+            raise ForbiddenError("Aluno não está vinculado a esta disciplina")
+        presence = self.register(user, subject, data.room, registered_by=user, approved=False)
+        return self.to_read(presence, subject.name)
+
+    def register(
+        self,
+        user: User,
+        subject: Subject,
+        room: str,
+        registered_by: User,
+        approved: bool,
+    ) -> Presence:
         current = now()
 
-        if self.presences.exists_on(user.id, current.date()):
-            raise ConflictError("Presença de hoje já registrada")
+        if self.presences.exists_on(user.id, subject.id, current.date()):
+            raise ConflictError("Presença de hoje já registrada nesta disciplina")
 
         try:
             presence = self.presences.add(
                 Presence(
                     user_id=user.id,
+                    subject_id=subject.id,
                     presence=current,
                     presence_date=current.date(),
-                    room=data.room,
+                    room=room,
+                    status=PRESENCE_APPROVED if approved else PRESENCE_PENDING,
+                    reviewed_by=registered_by.id if approved else None,
+                    reviewed_at=current if approved else None,
                     created_at=current,
                 )
             )
         except DuplicateRecordError:
-            raise ConflictError("Presença de hoje já registrada") from None
+            raise ConflictError("Presença de hoje já registrada nesta disciplina") from None
         logger.info(
             "Presença registrada",
             extra={
                 "event": "presence.checked_in",
                 "user_id": user.id,
                 "registration": user.registration,
-                "professor": user.professor,
-                "course": user.course,
-                "turn": user.turn,
+                "subject_id": subject.id,
+                "subject": subject.name,
                 "room": presence.room,
+                "status": presence.status,
+                "registered_by": registered_by.id,
+            },
+        )
+        return presence
+
+    def review(self, presence: Presence, professor: User, status: str) -> Presence:
+        """Professor aprova ou recusa um registro de presenca (de qualquer dia)."""
+        presence.status = status
+        presence.reviewed_by = professor.id
+        presence.reviewed_at = now()
+        presence = self.presences.save(presence)
+        logger.info(
+            "Presença avaliada",
+            extra={
+                "event": f"presence.{status}",
+                "presence_id": presence.id,
+                "user_id": presence.user_id,
+                "subject_id": presence.subject_id,
+                "presence_date": presence.presence_date,
+                "reviewed_by": professor.id,
             },
         )
         return presence
@@ -56,6 +113,7 @@ class PresenceService:
         if presence is None:
             raise NotFoundError("Presença não encontrada")
         presence_date = presence.presence_date
+        subject_id = presence.subject_id
         self.presences.delete(presence)
         logger.info(
             "Presença excluída",
@@ -63,47 +121,86 @@ class PresenceService:
                 "event": "presence.deleted",
                 "user_id": user.id,
                 "registration": user.registration,
+                "subject_id": subject_id,
                 "presence_date": presence_date,
             },
         )
 
     def summary(self, user_id: int) -> AttendanceSummary:
         user = self._get_user(user_id)
-        absences = self.absence_dates(user)
+        subjects = self.subject_absences(user)
         return AttendanceSummary(
             user_id=user.id,
             registration=user.registration,
             professor=user.professor,
             present_today=self.is_present_today(user),
-            total_absences=len(absences),
-            absences=absences,
+            total_absences=sum(s.total_absences for s in subjects),
+            subjects=subjects,
             presences=[
-                PresenceRead.model_validate(p) for p in self.presences.list_by_user(user.id)
+                self.to_read(presence, subject_name)
+                for presence, subject_name in self.presences.list_by_user(user.id)
             ],
         )
 
     def is_present_today(self, user: User) -> bool:
-        return self.presences.exists_on(user.id, today())
+        return self.presences.approved_exists_on(user.id, today())
 
     def count_absences(self, user: User) -> int:
-        return len(self.absence_dates(user))
+        return sum(s.total_absences for s in self.subject_absences(user))
 
-    def absence_dates(self, user: User) -> list[date]:
-        """Faltas = dias de aula da turma (desde o cadastro, sem contar hoje) sem presenca do aluno.
-
-        Como nao existe calendario de aulas, um "dia de aula" e qualquer dia em que
-        alguem do mesmo curso e turno fez presenca. Professores nao tem faltas.
-        """
+    def subject_absences(self, user: User) -> list[SubjectAbsences]:
+        """Faltas por disciplina em que o aluno esta matriculado (professor nao tem faltas)."""
         if user.professor:
             return []
-        start = to_local_date(user.created_at)
+        result = []
+        for subject, enrolled_at in self.subjects.enrollments_of_student(user.id):
+            absences = self.absence_dates(user.id, subject.id, enrolled_at)
+            result.append(
+                SubjectAbsences(
+                    subject_id=subject.id,
+                    subject_name=subject.name,
+                    total_absences=len(absences),
+                    absences=absences,
+                )
+            )
+        return result
+
+    def absence_dates(self, user_id: int, subject_id: int, enrolled_at: datetime) -> list[date]:
+        """Faltas = dias de aula da disciplina (desde a matricula, sem contar hoje) sem presenca aprovada.
+
+        Como nao existe calendario de aulas, um "dia de aula" e qualquer dia com algum
+        registro de presenca na disciplina. Presenca pendente nao conta como presenca
+        nem como falta ate ser avaliada; presenca recusada conta como falta.
+        """
+        start = to_local_date(enrolled_at)
         end = today()
-        class_days = self.presences.class_days(user.course, user.turn, start, end)
-        attended = self.presences.attended_days(user.id, start, end)
-        return sorted(class_days - attended)
+        class_days = self.presences.class_days(subject_id, start, end)
+        attended = self.presences.attended_days(user_id, subject_id, start, end)
+        pending = self.presences.pending_days(user_id, subject_id, start, end)
+        return sorted(class_days - attended - pending)
+
+    @staticmethod
+    def to_read(presence: Presence, subject_name: str) -> PresenceRead:
+        return PresenceRead(
+            id=presence.id,
+            subject_id=presence.subject_id,
+            subject_name=subject_name,
+            presence=presence.presence,
+            room=presence.room,
+            status=presence.status,
+            reviewed_by=presence.reviewed_by,
+            reviewed_at=presence.reviewed_at,
+            created_at=presence.created_at,
+        )
 
     def _get_user(self, user_id: int) -> User:
         user = self.users.get_by_id(user_id)
         if user is None:
             raise NotFoundError("Usuário não encontrado")
         return user
+
+    def _get_subject(self, subject_id: int) -> Subject:
+        subject = self.subjects.get_by_id(subject_id)
+        if subject is None:
+            raise NotFoundError("Disciplina não encontrada")
+        return subject

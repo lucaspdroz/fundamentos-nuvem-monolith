@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.controllers.auth import auth_controller
 from src.controllers.presences import presence_controller
+from src.controllers.subjects import subject_controller
 from src.controllers.users import user_controller
 from src.core.config import settings
 from src.core.logger import setup_logging
@@ -46,6 +47,7 @@ API_PREFIX = "/api/v1"
 app.include_router(auth_controller.router, prefix=API_PREFIX)
 app.include_router(user_controller.router, prefix=API_PREFIX)
 app.include_router(presence_controller.router, prefix=API_PREFIX)
+app.include_router(subject_controller.router, prefix=API_PREFIX)
 
 
 @app.get("/")

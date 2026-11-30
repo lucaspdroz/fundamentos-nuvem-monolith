@@ -56,9 +56,12 @@ Com o lab desligado ou os secrets vencidos, o job Backend falha no passo "Creden
 O `ec2-deploy-api.sh` roda dentro da EC2 a cada deploy e decide qual banco a API usa:
 
 - se a stack `database` existe: lê `DbEndpointAddress` e `DbPort` dos outputs dela e o usuário/senha/banco do segredo `DatabaseSecretArn` (Secrets Manager), grava em `/opt/classmate/api.env` (permissão 600) e sobe o container com esse arquivo;
-- se não existe: usa SQLite local na EC2.
+- se não existe: usa SQLite local na EC2;
+- se a consulta falha por outro motivo (ex.: permissão negada) ou a stack existe mas ainda não tem os outputs do banco: o deploy falha mostrando o motivo, e o container anterior continua no ar (a instância volta para o ALB).
 
-O script fica no repositório (e não no UserData) para que toda atualização chegue nas EC2 que já existem. Como o job Database roda depois do Backend, na primeira vez que a stack `database` é criada a API continua no SQLite até o próximo deploy do backend. O log `database.ready` no CloudWatch mostra qual banco a API está usando.
+O script fica no repositório (e não no UserData) para que toda atualização chegue nas EC2 que já existem. O job Database roda depois do Backend (a stack `database` usa as subnets e o security group exportados pelo `backend`), então, quando o banco acaba de ser criado, o próprio job Database refaz o rolling deploy da mesma imagem para a API passar a usar o RDS. O log `database.ready` no CloudWatch mostra qual banco a API está usando (`"backend": "postgresql"`).
+
+O RDS começa vazio: as tabelas são criadas pela API na subida (`create_all`), e os dados do SQLite que estavam nas EC2 não são migrados.
 
 Ao subir pela primeira vez, as EC2 nascem antes da imagem existir no ECR; quem publica a API nesse caso é o passo 3.
 
