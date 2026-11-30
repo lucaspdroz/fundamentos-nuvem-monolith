@@ -8,7 +8,7 @@ infra/
 ├── database/       stack do banco de dados
 ├── monitoring/     stack do monitoramento
 ├── frontend/       stack do frontend
-├── scripts/        deploy-stack.sh e rollout-api.sh (usados pelo pipeline)
+├── scripts/        deploy-stack.sh, rollout-api.sh e rollout-frontend.sh (usados pelo pipeline)
 └── README.md
 ```
 
@@ -25,7 +25,7 @@ Um job por stack, encadeados: **Backend → Database → Monitoring → Frontend
 | Backend | dependências, testes de `app/tests` (se existirem), verifica se a API sobe, build da imagem e `cfn-lint` do template | stack `backend`, push da imagem no ECR e rolling deploy nas EC2 |
 | Database | `cfn-lint` de `infra/database/cloudformation.yaml` | stack `database` |
 | Monitoring | `cfn-lint` de `infra/monitoring/cloudformation.yaml` | stack `monitoring` |
-| Frontend | `cfn-lint` de `infra/frontend/cloudformation.yaml` | stack `frontend` |
+| Frontend | build da imagem (Angular + Nginx) e `cfn-lint` de `infra/frontend/cloudformation.yaml` | stack `frontend`, push da imagem no ECR, rolling deploy nas EC2 e checagem do site e do proxy `/api` |
 
 Se a pasta da área ainda não tem `cloudformation.yaml`, os passos do job são pulados e ele termina verde, sem bloquear os seguintes. Os jobs são independentes: cada um espera o anterior terminar (para manter a ordem), mas roda mesmo que o anterior tenha falhado. Só param se o run for cancelado.
 
@@ -64,6 +64,14 @@ O script fica no repositório (e não no UserData) para que toda atualização c
 O RDS começa vazio: as tabelas são criadas pela API na subida (`create_all`), e os dados do SQLite que estavam nas EC2 não são migrados.
 
 Ao subir pela primeira vez, as EC2 nascem antes da imagem existir no ECR; quem publica a API nesse caso é o passo 3.
+
+## Como o deploy do frontend funciona
+
+1. `deploy-stack.sh` cria/atualiza a stack `frontend` (ALB público, duas EC2, ECR).
+2. A imagem de `frontend/Dockerfile` (build do Angular servido pelo Nginx) vai para o ECR da stack com as tags `<sha do commit>` e `latest`.
+3. `infra/scripts/rollout-frontend.sh` atualiza uma EC2 por vez via SSM: tira a instância do ALB, roda o `/opt/classmate/frontend/deploy.sh` (criado pelo UserData) com a imagem e o `ApiUrl` da stack `backend`, devolve ao ALB e espera ficar healthy.
+
+O Nginx encaminha `/api/` para o ALB interno da API; o resto é o Angular. O endereço do site fica no output `FrontendUrl` e no resumo do job.
 
 ## Adicionando a sua stack (banco, monitoramento, frontend)
 

@@ -17,7 +17,7 @@ FROM nginx:alpine
 
 # Ajuste conforme a pasta de build do seu Angular.
 # Angular moderno geralmente gera dist/<projeto>/browser.
-ARG DIST_DIR=dist/classmate/browser
+ARG DIST_DIR=dist/frontend/browser
 
 COPY --from=build /app/${DIST_DIR}/ /usr/share/nginx/html/
 

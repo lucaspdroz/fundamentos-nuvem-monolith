@@ -39,7 +39,7 @@ Parameters:
 
   BackendStackName:
     Type: String
-    Default: classmate-backend
+    Default: backend
     Description: Nome da stack que exporta a VPC e o ApiUrl.
 
   FrontendPort:
