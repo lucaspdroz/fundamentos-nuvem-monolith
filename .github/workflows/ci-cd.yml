@@ -258,6 +258,9 @@ jobs:
             echo "### Frontend: sem \`$TEMPLATE\`, etapa pulada" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Build da imagem Docker
+        run: docker build -t "classmate-frontend:$GITHUB_SHA" frontend
+
       - name: Validar template
         if: steps.template.outputs.exists == 'true'
         run: pipx run cfn-lint "$TEMPLATE"
@@ -274,6 +277,51 @@ jobs:
       - name: Deploy da stack
         if: steps.template.outputs.exists == 'true' && env.DEPLOY == 'true'
         run: bash infra/scripts/deploy-stack.sh "$STACK_NAME" "$TEMPLATE"
+
+      - name: Login no ECR
+        if: steps.template.outputs.exists == 'true' && env.DEPLOY == 'true'
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Push da imagem do frontend
+        if: steps.template.outputs.exists == 'true' && env.DEPLOY == 'true'
+        run: |
+          REPOSITORY_URI=$(aws cloudformation describe-stacks \
+            --stack-name "$STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='FrontendRepositoryUri'].OutputValue" \
+            --output text)
+          docker tag "classmate-frontend:$GITHUB_SHA" "$REPOSITORY_URI:$GITHUB_SHA"
+          docker tag "classmate-frontend:$GITHUB_SHA" "$REPOSITORY_URI:latest"
+          docker push --all-tags "$REPOSITORY_URI"
+          echo "IMAGE_URI=$REPOSITORY_URI:$GITHUB_SHA" >> "$GITHUB_ENV"
+
+      - name: Rolling deploy nas EC2
+        if: steps.template.outputs.exists == 'true' && env.DEPLOY == 'true'
+        run: bash infra/scripts/rollout-frontend.sh "$STACK_NAME" "$IMAGE_URI"
+
+      - name: Verificar o frontend publicado
+        if: steps.template.outputs.exists == 'true' && env.DEPLOY == 'true'
+        run: |
+          FRONTEND_URL=$(aws cloudformation describe-stacks \
+            --stack-name "$STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='FrontendUrl'].OutputValue" \
+            --output text)
+          for _ in $(seq 1 12); do
+            if curl -fsS -o /dev/null "$FRONTEND_URL/health" \
+              && curl -fsS -o /dev/null "$FRONTEND_URL/api/v1/users"; then
+              break
+            fi
+            sleep 10
+          done
+          echo "Site: $(curl -sS -o /dev/null -w '%{http_code}' "$FRONTEND_URL/")"
+          echo "API pelo Nginx: $(curl -sS -o /dev/null -w '%{http_code}' "$FRONTEND_URL/api/v1/users")"
+          curl -fsS -o /dev/null "$FRONTEND_URL/"
+          curl -fsS -o /dev/null "$FRONTEND_URL/api/v1/users"
+          {
+            echo "### Frontend publicado"
+            echo ""
+            echo "- Site: $FRONTEND_URL"
+            echo "- Imagem: \`$IMAGE_URI\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   done:
     name: Finalizado
